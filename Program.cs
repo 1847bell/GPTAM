@@ -1,7 +1,7 @@
 using Avalonia;
 using TKCode.Arc;
 
-namespace GPTAccountManager;
+namespace GPTAM;
 
 internal static class Program
 {

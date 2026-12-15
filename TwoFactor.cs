@@ -1,6 +1,6 @@
 using OtpNet;
 
-namespace GPTAccountManager;
+namespace GPTAM;
 
 internal static class TwoFactor
 {

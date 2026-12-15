@@ -1,28 +1,31 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
-        xmlns:local="using:GPTAccountManager"
-        x:Class="GPTAccountManager.MainWindow"
-        Title="账号管理器" Width="780" Height="540" MinWidth="510" MinHeight="370"
+        xmlns:local="using:GPTAM"
+        x:Class="GPTAM.MainWindow"
+        Title="GPTAM" Width="780" Height="540" MinWidth="510" MinHeight="370"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource PageBrush}"
-        Icon="avares://GPTAccountManager/img/gptam.ico">
+        Icon="avares://GPTAM/img/gptam.ico">
     <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Margin="32,24,32,14" RowSpacing="14">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
             <StackPanel Spacing="4">
                 <TextBlock Text="账号管理器" FontSize="28" FontWeight="SemiBold" />
                 <TextBlock Text="双击列表中的条目查看详情。" Foreground="{DynamicResource MutedBrush}" />
             </StackPanel>
-            <arc:Button x:Name="AddButton" Grid.Column="1" VerticalAlignment="Center"
-                        Content="＋ 新增账号" Click="AddAccount" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <arc:Button x:Name="SettingsButton" Content="设置" Variant="Secondary" Click="OpenSettings" />
+                <arc:Button x:Name="AddButton" Content="＋ 新增账号" Click="AddAccount" />
+            </StackPanel>
         </Grid>
 
         <TabStrip x:Name="AccountViews" Grid.Row="1" SelectedIndex="0"
                   AutomationProperties.Name="账号列表视图">
             <TabStripItem Content="账号" />
             <TabStripItem Content="已归档" />
+            <TabStripItem Content="财务统计" />
         </TabStrip>
 
-        <Border Grid.Row="2" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
+        <Border x:Name="AccountPanel" Grid.Row="2" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
                 BorderThickness="1" CornerRadius="12" ClipToBounds="True">
             <Grid RowDefinitions="Auto,*">
                 <Border Padding="16,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
@@ -61,19 +64,25 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+        <Grid x:Name="AccountActions" Grid.Row="3" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
             <StackPanel VerticalAlignment="Center" Spacing="3">
                 <TextBlock x:Name="StatusText" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
                 <TextBlock x:Name="ArchiveNotice" IsVisible="False" TextWrapping="Wrap"
-                           Foreground="{DynamicResource MutedBrush}"
-                           Text="归档超过 15 天的账号会在当天首次启动时删除。" />
+                           Foreground="{DynamicResource MutedBrush}" />
             </StackPanel>
-            <arc:Button x:Name="ArchiveButton" Grid.Column="1" Content="归档" Variant="Secondary"
-                        ToolTip.Tip="归档超过 15 天后自动删除" Click="ArchiveSelectedAccount"
+            <arc:Button x:Name="ArchiveButton" Grid.Column="1" Content="归档" Variant="Secondary" Click="ArchiveSelectedAccount"
                         IsEnabled="{Binding #Accounts.SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <arc:Button Grid.Column="2" Content="查看详情" Variant="Secondary" Click="OpenSelectedAccount"
+            <arc:Button x:Name="RestoreButton" Grid.Column="1" Content="移出归档" Variant="Secondary"
+                        IsVisible="False" Click="RestoreSelectedAccount"
+                        IsEnabled="{Binding #Accounts.SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <arc:Button x:Name="DeleteArchiveButton" Grid.Column="2" Content="删除" Variant="Danger"
+                        IsVisible="False" Click="DeleteSelectedArchive"
+                        IsEnabled="{Binding #Accounts.SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <arc:Button Grid.Column="3" Content="查看详情" Variant="Secondary" Click="OpenSelectedAccount"
                         IsEnabled="{Binding #Accounts.SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </Grid>
+
+        <local:FinanceView x:Name="Finance" Grid.Row="2" Grid.RowSpan="2" IsVisible="False" />
 
         <Border Grid.Row="4" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,4,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="3">

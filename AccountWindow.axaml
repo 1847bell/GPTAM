@@ -1,9 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
-        x:Class="GPTAccountManager.AccountWindow"
-        Width="620" Height="670" MinWidth="500" MinHeight="400" WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource PageBrush}" Icon="avares://GPTAccountManager/img/gptam.ico">
+        x:Class="GPTAM.AccountWindow"
+        Width="620" Height="750" MinWidth="500" MinHeight="400" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource PageBrush}" Icon="avares://GPTAM/img/gptam.ico">
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16" Margin="26,22">
         <TextBlock x:Name="Heading" FontSize="24" FontWeight="SemiBold" />
 
@@ -65,6 +65,13 @@
                             <arc:Button Content="复制网址" Variant="Secondary" Click="CopyWebsite" />
                         </StackPanel>
                     </StackPanel>
+
+                    <Grid ColumnDefinitions="3*,2*" ColumnSpacing="12">
+                        <arc:DatePicker x:Name="PurchaseDatePicker" Classes="calendar-only" Label="购买日期（可空）"
+                                        Placeholder="未填写" AutomationProperties.Name="购买日期" />
+                        <arc:Input x:Name="PurchaseAmountInput" Grid.Column="1" Label="购买金额（可空）"
+                                   Placeholder="最多两位小数" AutomationProperties.Name="购买金额" />
+                    </Grid>
                 </StackPanel>
             </ScrollViewer>
         </Border>

@@ -1,9 +1,10 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
 
-namespace GPTAccountManager;
+namespace GPTAM;
 
 public enum AccountKind { Credentials = 1, Extraction = 2 }
 
@@ -24,42 +25,67 @@ internal sealed record Extraction(string Code, string Url) : AccountDetails
         uri.Scheme is "http" or "https" && uri.Host.Length > 0 ? uri : null;
 }
 
+internal readonly record struct PurchaseInfo(DateOnly? Date, decimal? Amount)
+{
+    public const string DateFormat = "yyyy-MM-dd";
+    public const decimal MaxAmount = 9_999_999_999_999.99m;
+}
+
+public sealed record PurchaseEntry(AccountSummary Account, DateOnly? Date, decimal? Amount, bool IsArchived)
+{
+    public string DateText => Date?.ToString(PurchaseInfo.DateFormat, CultureInfo.InvariantCulture) ?? "—";
+    public string AmountText => Amount?.ToString("0.00") ?? "—";
+    public string StatusText => IsArchived ? "已归档" : "正常";
+}
+
 internal sealed class AccountStore(string databasePath)
 {
-    private static readonly TimeSpan ArchiveRetention = TimeSpan.FromDays(15);
-
     private readonly string connectionString = new SqliteConnectionStringBuilder
     {
         DataSource = databasePath,
+        Mode = SqliteOpenMode.ReadWrite,
         Pooling = false
     }.ToString();
 
-    public void Initialize(DateTimeOffset now)
+    public void Initialize(DateOnly today)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
-        using var connection = Open();
+        using var connection = Open(create: true);
         using var transaction = connection.BeginTransaction(deferred: false);
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "PRAGMA user_version";
-        if ((long)command.ExecuteScalar()! == 0)
+        var version = (long)command.ExecuteScalar()!;
+        if (version == 0)
             MigrateToVersion1(command);
+        if (version < 2)
+            MigrateToVersion2(command);
+        if (version < 3)
+            MigrateToVersion3(command);
 
+        command.CommandText = "SELECT archive_retention_days FROM settings WHERE id = 1";
+        int retentionDays = (int)(long)command.ExecuteScalar()!;
+        if (retentionDays != 0)
+            CleanArchive(command, today, retentionDays);
+
+        transaction.Commit();
+    }
+
+    private static void CleanArchive(SqliteCommand command, DateOnly today, int retentionDays)
+    {
         command.CommandText = """
             INSERT INTO archive_maintenance (id, last_cleanup_day) VALUES (1, $day)
             ON CONFLICT(id) DO UPDATE SET last_cleanup_day = excluded.last_cleanup_day
             WHERE archive_maintenance.last_cleanup_day < excluded.last_cleanup_day
             """;
-        command.Parameters.AddWithValue("$day", DateOnly.FromDateTime(now.DateTime).DayNumber);
+        command.Parameters.AddWithValue("$day", today.DayNumber);
         if (command.ExecuteNonQuery() > 0)
         {
             command.Parameters.Clear();
-            command.CommandText = "DELETE FROM accounts WHERE archived_utc_ticks < $cutoff";
-            command.Parameters.AddWithValue("$cutoff", now.UtcTicks - ArchiveRetention.Ticks);
+            command.CommandText = "DELETE FROM accounts WHERE archived_day < $cutoff";
+            command.Parameters.AddWithValue("$cutoff", today.DayNumber - retentionDays);
             command.ExecuteNonQuery();
         }
-
-        transaction.Commit();
     }
 
     private static void MigrateToVersion1(SqliteCommand command)
@@ -100,13 +126,61 @@ internal sealed class AccountStore(string databasePath)
         }
     }
 
+    private static void MigrateToVersion2(SqliteCommand command)
+    {
+        command.CommandText = """
+            ALTER TABLE accounts ADD COLUMN purchase_local_ticks INTEGER;
+            ALTER TABLE accounts ADD COLUMN purchase_amount_cents INTEGER;
+            CREATE TABLE settings (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                archive_retention_days INTEGER NOT NULL CHECK (archive_retention_days BETWEEN 0 AND 2147483647)
+            );
+            INSERT INTO settings VALUES (1, 15);
+            PRAGMA user_version = 2;
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    private static void MigrateToVersion3(SqliteCommand command)
+    {
+        command.Connection!.CreateFunction<long, int>("local_archive_day", ticks =>
+            DateOnly.FromDateTime(new DateTime(ticks, DateTimeKind.Utc).ToLocalTime()).DayNumber);
+        command.CommandText = $"""
+            ALTER TABLE accounts RENAME COLUMN archived_utc_ticks TO archived_day;
+            ALTER TABLE accounts RENAME COLUMN purchase_local_ticks TO purchase_day;
+            UPDATE accounts SET archived_day = local_archive_day(archived_day) WHERE archived_day IS NOT NULL;
+            UPDATE accounts SET purchase_day = purchase_day / {TimeSpan.TicksPerDay} WHERE purchase_day IS NOT NULL;
+            PRAGMA user_version = 3;
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    public int ArchiveRetentionDays()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT archive_retention_days FROM settings WHERE id = 1";
+        return (int)(long)command.ExecuteScalar()!;
+    }
+
+    public void SetArchiveRetentionDays(int days)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE settings SET archive_retention_days = $days WHERE id = 1";
+        command.Parameters.AddWithValue("$days", days);
+        command.ExecuteNonQuery();
+    }
+
+    public void DeleteDatabase() => File.Delete(databasePath);
+
     public List<AccountSummary> List(bool archived)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = archived
-            ? "SELECT id, kind, name FROM accounts WHERE archived_utc_ticks IS NOT NULL ORDER BY archived_utc_ticks DESC, id DESC"
-            : "SELECT id, kind, name FROM accounts WHERE archived_utc_ticks IS NULL ORDER BY id DESC";
+            ? "SELECT id, kind, name FROM accounts WHERE archived_day IS NOT NULL ORDER BY archived_day DESC, id DESC"
+            : "SELECT id, kind, name FROM accounts WHERE archived_day IS NULL ORDER BY id DESC";
         using var rows = command.ExecuteReader();
         var result = new List<AccountSummary>();
         while (rows.Read())
@@ -114,33 +188,75 @@ internal sealed class AccountStore(string databasePath)
         return result;
     }
 
-    public bool Archive(long id, DateTimeOffset archivedAt)
+    public bool Archive(long id, DateOnly archivedOn)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            UPDATE accounts SET archived_utc_ticks = $time
-            WHERE id = $id AND archived_utc_ticks IS NULL
+            UPDATE accounts SET archived_day = $day
+            WHERE id = $id AND archived_day IS NULL
             """;
         command.Parameters.AddWithValue("$id", id);
-        command.Parameters.AddWithValue("$time", archivedAt.UtcTicks);
+        command.Parameters.AddWithValue("$day", archivedOn.DayNumber);
         return command.ExecuteNonQuery() > 0;
     }
 
-    public AccountDetails? Read(long id)
+    public bool Restore(long id) => UpdateArchived(id,
+        "UPDATE accounts SET archived_day = NULL WHERE id = $id AND archived_day IS NOT NULL");
+
+    public bool DeleteArchived(long id) => UpdateArchived(id,
+        "DELETE FROM accounts WHERE id = $id AND archived_day IS NOT NULL");
+
+    private bool UpdateArchived(long id, string sql)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT payload FROM accounts WHERE id = $id";
+        command.CommandText = sql;
         command.Parameters.AddWithValue("$id", id);
-        if (command.ExecuteScalar() is not byte[] encrypted)
+        return command.ExecuteNonQuery() > 0;
+    }
+
+    public List<PurchaseEntry> ListPurchases(DateOnly? from, DateOnly? through)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT id, kind, name, purchase_day, purchase_amount_cents, archived_day IS NOT NULL
+            FROM accounts
+            WHERE (purchase_day IS NOT NULL OR purchase_amount_cents IS NOT NULL)
+              AND ($from IS NULL OR purchase_day >= $from)
+              AND ($through IS NULL OR purchase_day <= $through)
+            ORDER BY purchase_day DESC, id DESC
+            """;
+        command.Parameters.Add("$from", SqliteType.Integer).Value = (object?)from?.DayNumber ?? DBNull.Value;
+        command.Parameters.Add("$through", SqliteType.Integer).Value = (object?)through?.DayNumber ?? DBNull.Value;
+        using var rows = command.ExecuteReader();
+        var result = new List<PurchaseEntry>();
+        while (rows.Read())
+        {
+            var purchase = ReadPurchase(rows, 3);
+            var account = new AccountSummary(rows.GetInt64(0), (AccountKind)rows.GetInt32(1), rows.GetString(2));
+            result.Add(new PurchaseEntry(account, purchase.Date, purchase.Amount, rows.GetBoolean(5)));
+        }
+        return result;
+    }
+
+    public (AccountDetails Details, PurchaseInfo Purchase)? Read(long id)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT payload, purchase_day, purchase_amount_cents FROM accounts WHERE id = $id";
+        command.Parameters.AddWithValue("$id", id);
+        using var row = command.ExecuteReader();
+        if (!row.Read())
             return null;
 
-        var clear = ProtectedData.Unprotect(encrypted, null, DataProtectionScope.CurrentUser);
+        var clear = ProtectedData.Unprotect((byte[])row.GetValue(0), null, DataProtectionScope.CurrentUser);
         try
         {
-            return JsonSerializer.Deserialize<AccountDetails>(clear)
+            var details = JsonSerializer.Deserialize<AccountDetails>(clear)
                 ?? throw new JsonException("Missing account details.");
+            return (details, ReadPurchase(row, 1));
         }
         finally
         {
@@ -148,7 +264,11 @@ internal sealed class AccountStore(string databasePath)
         }
     }
 
-    public long Save(long? id, AccountDetails details)
+    private static PurchaseInfo ReadPurchase(SqliteDataReader row, int column) => new(
+        row.IsDBNull(column) ? null : DateOnly.FromDayNumber(row.GetInt32(column)),
+        row.IsDBNull(column + 1) ? null : row.GetInt64(column + 1) / 100m);
+
+    public long Save(long? id, AccountDetails details, PurchaseInfo purchase)
     {
         var (kind, name) = details switch
         {
@@ -162,14 +282,18 @@ internal sealed class AccountStore(string databasePath)
         if (id is long existingId)
         {
             command.CommandText = """
-                UPDATE accounts SET name = $name, payload = $payload
+                UPDATE accounts SET name = $name, payload = $payload,
+                    purchase_day = $purchaseDay, purchase_amount_cents = $amount
                 WHERE id = $id AND kind = $kind RETURNING id
                 """;
             command.Parameters.AddWithValue("$id", existingId);
         }
         else
         {
-            command.CommandText = "INSERT INTO accounts (kind, name, payload) VALUES ($kind, $name, $payload) RETURNING id";
+            command.CommandText = """
+                INSERT INTO accounts (kind, name, payload, purchase_day, purchase_amount_cents)
+                VALUES ($kind, $name, $payload, $purchaseDay, $amount) RETURNING id
+                """;
         }
 
         var clear = JsonSerializer.SerializeToUtf8Bytes(details);
@@ -185,12 +309,17 @@ internal sealed class AccountStore(string databasePath)
 
         command.Parameters.AddWithValue("$kind", (int)kind);
         command.Parameters.AddWithValue("$name", name);
+        command.Parameters.Add("$purchaseDay", SqliteType.Integer).Value = (object?)purchase.Date?.DayNumber ?? DBNull.Value;
+        command.Parameters.Add("$amount", SqliteType.Integer).Value =
+            purchase.Amount is decimal amount ? (long)(amount * 100) : DBNull.Value;
         return (long?)command.ExecuteScalar() ?? throw new InvalidOperationException("Account no longer exists.");
     }
 
-    private SqliteConnection Open()
+    private SqliteConnection Open(bool create = false)
     {
-        var connection = new SqliteConnection(connectionString);
+        var connection = new SqliteConnection(create
+            ? new SqliteConnectionStringBuilder(connectionString) { Mode = SqliteOpenMode.ReadWriteCreate }.ToString()
+            : connectionString);
         try
         {
             connection.Open();

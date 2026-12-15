@@ -6,7 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Microsoft.Data.Sqlite;
 
-namespace GPTAccountManager;
+namespace GPTAM;
 
 public sealed partial class MainWindow : Window
 {
@@ -18,7 +18,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         try
         {
-            store.Initialize(DateTimeOffset.Now);
+            store.Initialize(DateOnly.FromDateTime(DateTime.Today));
             RefreshAccounts();
             AccountViews.SelectionChanged += SwitchAccountView;
         }
@@ -48,14 +48,26 @@ public sealed partial class MainWindow : Window
             return;
 
         bool archived = ShowingArchive;
-        AddButton.IsVisible = !archived;
+        bool finance = AccountViews.SelectedIndex == 2;
+        Finance.IsVisible = finance;
+        AccountPanel.IsVisible = AccountActions.IsVisible = !finance;
+        AddButton.IsVisible = !archived && !finance;
+        if (finance)
+        {
+            Finance.Refresh(store);
+            return;
+        }
+
         ArchiveButton.IsVisible = !archived;
+        RestoreButton.IsVisible = DeleteArchiveButton.IsVisible = archived;
         ArchiveNotice.IsVisible = archived;
         EmptyTitle.Text = archived ? "还没有已归档账号" : "还没有保存账号";
         EmptyHint.IsVisible = !archived;
 
         try
         {
+            if (archived)
+                RefreshArchiveNotice();
             RefreshAccounts();
         }
         catch (SqliteException)
@@ -66,16 +78,58 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void ArchiveSelectedAccount(object? sender, RoutedEventArgs e)
+    private void RefreshArchiveNotice()
+    {
+        int days = store.ArchiveRetentionDays();
+        ArchiveNotice.Text = days == 0 ? "已关闭归档自动删除。" : $"归档超过 {days} 天的账号会在当天首次启动时删除。";
+    }
+
+    private async void OpenSettings(object? sender, RoutedEventArgs e)
+    {
+        if (await new SettingsWindow(store).ShowDialog<bool>(this))
+        {
+            Close();
+            return;
+        }
+
+        if (ShowingArchive)
+        {
+            try { RefreshArchiveNotice(); }
+            catch (SqliteException) { ArchiveNotice.Text = "无法读取归档设置。"; }
+        }
+    }
+
+    private async void ArchiveSelectedAccount(object? sender, RoutedEventArgs e)
     {
         if (ShowingArchive || Accounts.SelectedItem is not AccountSummary account)
             return;
 
+        if (await ConfirmWindow.Ask(this, "归档账号", $"确定将「{account.Name}」移到已归档？", "确认归档"))
+            UpdateAccount(() => store.Archive(account.Id, DateOnly.FromDateTime(DateTime.Today)), "已归档，可在「已归档」中查看。");
+    }
+
+    private void RestoreSelectedAccount(object? sender, RoutedEventArgs e)
+    {
+        if (ShowingArchive && Accounts.SelectedItem is AccountSummary account)
+            UpdateAccount(() => store.Restore(account.Id), "已移出归档，可在「账号」中查看。");
+    }
+
+    private async void DeleteSelectedArchive(object? sender, RoutedEventArgs e)
+    {
+        if (!ShowingArchive || Accounts.SelectedItem is not AccountSummary account)
+            return;
+
+        if (await ConfirmWindow.Ask(this, "删除归档账号", $"确定永久删除「{account.Name}」？此操作不可回退。", "确认删除", danger: true))
+            UpdateAccount(() => store.DeleteArchived(account.Id), "已删除归档账号。");
+    }
+
+    private void UpdateAccount(Func<bool> change, string success)
+    {
         try
         {
-            bool archived = store.Archive(account.Id, DateTimeOffset.UtcNow);
+            bool changed = change();
             RefreshAccounts();
-            StatusText.Text = archived ? "已归档，可在「已归档」中查看。" : "这条账号已归档或已删除。";
+            StatusText.Text = changed ? success : "这条账号的状态已变更，请查看当前列表。";
         }
         catch (SqliteException)
         {
@@ -122,7 +176,8 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var savedId = await new AccountWindow(store, account?.Id, details).ShowDialog<long?>(this);
+            var savedId = await new AccountWindow(store, account?.Id, details?.Details, details?.Purchase ?? default)
+                .ShowDialog<long?>(this);
             if (savedId is not null)
                 RefreshAccounts(savedId);
         }

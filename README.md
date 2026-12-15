@@ -4,19 +4,19 @@ GPTAM 是用 C#、.NET 10、Avalonia 和 TKCode.Arc 构建的 Windows 桌面应�
 
 ## 安装与运行
 
-Windows x64 发布包需要本机安装 [.NET 10 Runtime（Windows x64）](https://dotnet.microsoft.com/download/dotnet/10.0#runtime-10.0)。安装后解压发布包，双击 `GPTAccountManager.exe`。
+Windows x64 发布包 `GPTAM-win-x64.zip` 需要本机安装 [.NET 10 Runtime（Windows x64）](https://dotnet.microsoft.com/download/dotnet/10.0#runtime-10.0)。安装后解压，双击 `GPTAM.exe`。
 
 从源码运行需要 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)。
 
 ```powershell
-dotnet run --project GPTAccountManager.csproj
+dotnet run --project GPTAM.csproj
 ```
 
 生成依赖本机 .NET 10 Runtime 的 Windows x64 单文件程序。
 
 ```powershell
-dotnet clean GPTAccountManager.csproj -c Release -r win-x64
-dotnet publish GPTAccountManager.csproj -c Release -r win-x64 --no-self-contained -p:PublishSelfContained=false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded -o bin/publish/win-x64
+dotnet publish GPTAM.csproj -c Release -r win-x64 --no-self-contained -p:PublishSelfContained=false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded -o bin/publish/GPTAM
+Compress-Archive -Path bin/publish/GPTAM/GPTAM.exe, bin/publish/GPTAM/THIRD-PARTY-NOTICES.txt, LICENSE -DestinationPath bin/publish/GPTAM-win-x64.zip -Force
 ```
 
 ## 使用说明
@@ -24,8 +24,11 @@ dotnet publish GPTAccountManager.csproj -c Release -r win-x64 --no-self-containe
 1. 点击「新增账号」，选择「账号密码」或「反代」。
 2. 「账号密码」填写账号、密码和 Base32 格式的 2FA 密钥。程序在本地每 30 秒生成新的 6 位验证码。详情中可分别复制账号、密码和当前验证码。
 3. 「反代」填写提取码和完整的 HTTP 或 HTTPS 网址。详情中可复制提取码和网址，也可用默认浏览器打开网址。
-4. 在主列表双击账号查看或修改详情。选中条目并点击「归档」后，可在「已归档」中查看。
-5. 程序按本地日期在当天首次启动时删除归档超过 15 天的记录。
+4. 新增账号时可用日历选择购买日期，默认是本地当天，显示格式为 `yyyy-MM-dd`。购买日期和金额都可留空，也可在详情中修改。
+5. 在主列表选中账号，点击「归档」并确认。可在「已归档」中查看条目、移出归档，或确认后永久删除单条账号。
+6. 在「设置」调整归档保留天数，默认 15 天。程序每天首次启动时比较本地日期，删除归档日期距当天超过该天数的账号。设为 0 时关闭自动删除。
+7. 在「财务统计」用日历选择购买日期，默认范围为本月 1 日至今天，包含起止两天。可查看普通和已归档账号的金额合计，并导出当前结果为 Excel。清除两端日期后，也会显示仅填写金额的记录。
+8. 如需初始化数据库，可在「设置」选择「删除数据库文件」。确认后删除本地数据库并退出程序，操作不可回退。
 
 ## 软件截图
 
@@ -46,6 +49,14 @@ dotnet publish GPTAccountManager.csproj -c Release -r win-x64 --no-self-containe
 ### 已归档
 
 ![已归档账号列表](docs/screenshots/archive.png)
+
+### 设置
+
+![归档保留天数和数据库设置](docs/screenshots/settings.png)
+
+### 财务统计
+
+![按购买日期筛选记录并导出 Excel](docs/screenshots/finance.png)
 
 ## 本地数据
 

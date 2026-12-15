@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Security.Cryptography;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
@@ -8,7 +9,7 @@ using Avalonia.Threading;
 using Microsoft.Data.Sqlite;
 using OtpNet;
 
-namespace GPTAccountManager;
+namespace GPTAM;
 
 public sealed partial class AccountWindow : Window
 {
@@ -19,7 +20,7 @@ public sealed partial class AccountWindow : Window
     private long lastSecond = long.MinValue;
     private long lastStep = long.MinValue;
 
-    internal AccountWindow(AccountStore store, long? id, AccountDetails? details)
+    internal AccountWindow(AccountStore store, long? id, AccountDetails? details, PurchaseInfo purchase)
     {
         this.store = store;
         this.id = id;
@@ -28,6 +29,9 @@ public sealed partial class AccountWindow : Window
         TypePicker.IsVisible = id is null;
         SavedType.IsVisible = id is not null;
         SavedType.Text = details is Extraction ? "反代" : "账号密码";
+        PurchaseDatePicker.Culture = CultureInfo.GetCultureInfo("zh-CN");
+        PurchaseDatePicker.SelectedDate = id is null ? DateOnly.FromDateTime(DateTime.Today) : purchase.Date;
+        PurchaseAmountInput.Text = purchase.Amount?.ToString("0.00", CultureInfo.CurrentCulture);
 
         switch (details)
         {
@@ -136,9 +140,21 @@ public sealed partial class AccountWindow : Window
             details = new Extraction(code, url);
         }
 
+        decimal? purchaseAmount = null;
+        if (PurchaseAmountInput.Text?.Trim() is { Length: > 0 } amountText)
+        {
+            if (!decimal.TryParse(amountText, NumberStyles.AllowDecimalPoint, CultureInfo.CurrentCulture, out var amount)
+                || amount > PurchaseInfo.MaxAmount || decimal.Round(amount, 2) != amount)
+            {
+                SetFeedback("购买金额请输入非负数字，最多 13 位整数和 2 位小数，或留空。", error: true);
+                return;
+            }
+            purchaseAmount = amount;
+        }
+
         try
         {
-            Close(store.Save(id, details));
+            Close(store.Save(id, details, new PurchaseInfo(PurchaseDatePicker.SelectedDate, purchaseAmount)));
         }
         catch (Exception ex) when (ex is SqliteException or CryptographicException or InvalidOperationException)
         {

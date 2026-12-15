@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:local="using:GPTAM"
+             x:Class="GPTAM.FinanceView">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+        <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="10">
+            <arc:DatePicker x:Name="FromDate" Classes="calendar-only" Label="开始日期" Placeholder="不限"
+                            AutomationProperties.Name="开始日期" />
+            <arc:DatePicker x:Name="ThroughDate" Grid.Column="1" Classes="calendar-only" Label="结束日期" Placeholder="不限"
+                            AutomationProperties.Name="结束日期" />
+            <arc:Button x:Name="ExportButton" Grid.Column="2" VerticalAlignment="Bottom" IsEnabled="False"
+                        Content="导出 Excel" Click="Export" />
+        </Grid>
+
+        <Border Grid.Row="1" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+            <Grid RowDefinitions="Auto,*">
+                <Border Padding="12,8" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="*,66,102,86,54" ColumnSpacing="6">
+                        <TextBlock Text="账号 / 网站" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="1" Text="类型" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="2" Text="购买日期" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="3" Text="金额" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="4" Text="状态" FontWeight="SemiBold" />
+                    </Grid>
+                </Border>
+                <ListBox x:Name="Purchases" Grid.Row="1" Background="Transparent" AutomationProperties.Name="购买记录">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="Padding" Value="12,8" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="local:PurchaseEntry">
+                            <Grid ColumnDefinitions="*,66,102,86,54" ColumnSpacing="6">
+                                <TextBlock Text="{Binding Account.Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="{Binding Account.KindName}" />
+                                <TextBlock Grid.Column="2" Text="{Binding DateText}" />
+                                <TextBlock Grid.Column="3" Text="{Binding AmountText}" HorizontalAlignment="Right"
+                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding AmountText}" />
+                                <TextBlock Grid.Column="4" Text="{Binding StatusText}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="EmptyPurchases" Grid.Row="1" Text="没有符合条件的购买记录"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                           Foreground="{DynamicResource MutedBrush}" />
+            </Grid>
+        </Border>
+
+        <StackPanel Grid.Row="2" Spacing="2">
+            <TextBlock x:Name="Totals" TextWrapping="Wrap" FontWeight="SemiBold" />
+            <TextBlock Text="筛选包含起止日期。清除两端日期后，也会显示未填写购买日期的记录。"
+                       Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+            <TextBlock x:Name="FinanceError" IsVisible="False" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" />
+        </StackPanel>
+    </Grid>
+</UserControl>
