@@ -1,0 +1,31 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GPTAccountManager.App" RequestedThemeVariant="Default">
+    <Application.Styles>
+        <FluentTheme />
+    </Application.Styles>
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="PageBrush" Color="#F4F6F8" />
+                    <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="LineBrush" Color="#DDE2E7" />
+                    <SolidColorBrush x:Key="MutedBrush" Color="#526170" />
+                    <SolidColorBrush x:Key="CodeSurfaceBrush" Color="#E6F4F2" />
+                    <SolidColorBrush x:Key="CodeBrush" Color="#0C625A" />
+                    <SolidColorBrush x:Key="ErrorBrush" Color="#AB2525" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="PageBrush" Color="#171A1E" />
+                    <SolidColorBrush x:Key="PanelBrush" Color="#21252A" />
+                    <SolidColorBrush x:Key="LineBrush" Color="#3B434B" />
+                    <SolidColorBrush x:Key="MutedBrush" Color="#B1BECA" />
+                    <SolidColorBrush x:Key="CodeSurfaceBrush" Color="#1A3735" />
+                    <SolidColorBrush x:Key="CodeBrush" Color="#92DDD1" />
+                    <SolidColorBrush x:Key="ErrorBrush" Color="#FF9A94" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
