@@ -4,7 +4,7 @@ GPTAM 是用 C#、.NET 10、Avalonia 和 TKCode.Arc 构建的 Windows 桌面应�
 
 ## 安装与运行
 
-Windows x64 用户可以解压发布包后双击 `GPTAccountManager.exe`。发布包包含 .NET 运行时。
+Windows x64 发布包需要本机安装 [.NET 10 Runtime（Windows x64）](https://dotnet.microsoft.com/download/dotnet/10.0#runtime-10.0)。安装后解压发布包，双击 `GPTAccountManager.exe`。
 
 从源码运行需要 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)。
 
@@ -12,10 +12,11 @@ Windows x64 用户可以解压发布包后双击 `GPTAccountManager.exe`。发�
 dotnet run --project GPTAccountManager.csproj
 ```
 
-生成 Windows x64 自包含程序。
+生成依赖本机 .NET 10 Runtime 的 Windows x64 单文件程序。
 
 ```powershell
-dotnet publish GPTAccountManager.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded -o bin/publish/win-x64
+dotnet clean GPTAccountManager.csproj -c Release -r win-x64
+dotnet publish GPTAccountManager.csproj -c Release -r win-x64 --no-self-contained -p:PublishSelfContained=false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded -o bin/publish/win-x64
 ```
 
 ## 使用说明
