@@ -160,7 +160,7 @@ impl Editor {
             false,
             Some("复制账号"),
         );
-        self.field_feedback(edited, copied, "已复制账号。");
+        self.field_feedback(edited, copied, "已复制账号");
         let (edited, copied) = field(
             ui,
             "密码",
@@ -169,7 +169,7 @@ impl Editor {
             !self.reveal,
             Some("复制密码"),
         );
-        self.field_feedback(edited, copied, "已复制密码。");
+        self.field_feedback(edited, copied, "已复制密码");
         if field(
             ui,
             "2FA 密钥",
@@ -184,51 +184,58 @@ impl Editor {
             self.feedback = None;
         }
         ui.checkbox(&mut self.reveal, "显示密码和 2FA 密钥");
-        let accent = branding::accent(ui);
         let now = Utc::now();
         let second = now.timestamp();
         let code = self
             .key
             .as_ref()
             .map(|key| format!("{:06}", totp::code(key, second)));
+        let code_color = egui::Color32::from_rgb(0x0C, 0x62, 0x5A);
         Frame::new()
-            .fill(ui.visuals().faint_bg_color)
+            .fill(egui::Color32::from_rgb(0xE6, 0xF4, 0xF2))
             .corner_radius(8)
             .inner_margin(12)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("2FA 验证码").color(accent));
+                        ui.colored_label(code_color, "2FA 验证码");
                         ui.label(
                             RichText::new(code.as_deref().unwrap_or("------"))
                                 .monospace()
                                 .strong()
                                 .size(25.0)
-                                .color(accent),
+                                .color(code_color),
                         );
                         if code.is_some() {
-                            ui.weak(format!("{} 秒后刷新", 30 - second.rem_euclid(30)));
+                            ui.colored_label(
+                                code_color,
+                                format!("{} 秒后刷新", 30 - second.rem_euclid(30)),
+                            );
                             ui.ctx()
                                 .request_repaint_after(Duration::from_millis(u64::from(
                                     1000 - now.timestamp_subsec_millis(),
                                 )));
                         } else {
-                            ui.weak(if self.secret.trim().is_empty() {
+                            let status = if self.secret.trim().is_empty() {
                                 "输入密钥后自动生成"
                             } else {
                                 "Base32 密钥格式无效"
-                            });
+                            };
+                            ui.colored_label(code_color, status);
                         }
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
-                            .add_enabled(code.is_some(), Button::new("复制验证码"))
+                            .add_enabled(
+                                code.is_some(),
+                                Button::new("复制验证码").fill(egui::Color32::WHITE),
+                            )
                             .clicked()
                             && let Some(key) = &self.key
                         {
                             let current = totp::code(key, Utc::now().timestamp());
                             ui.ctx().copy_text(format!("{current:06}"));
-                            self.feedback = Some(("已复制验证码。", false));
+                            self.feedback = Some(("已复制验证码", false));
                         }
                     });
                 });
@@ -237,7 +244,7 @@ impl Editor {
 
     fn extraction(&mut self, ui: &mut Ui) {
         let (edited, copied) = field(ui, "提取码", &mut self.code, "", false, Some("复制提取码"));
-        self.field_feedback(edited, copied, "已复制提取码。");
+        self.field_feedback(edited, copied, "已复制提取码");
         if field(
             ui,
             "提取网址",
@@ -254,10 +261,10 @@ impl Editor {
             if ui.button("打开提取网址 ↗").clicked() {
                 self.feedback = Some(match store::website(self.url.trim()) {
                     Some(url) if branding::open_website(url.as_str()) => {
-                        ("已将网址交给默认浏览器。", false)
+                        ("已将网址交给默认浏览器", false)
                     }
-                    Some(_) => ("无法打开默认浏览器。可复制网址后手动打开。", true),
-                    None => ("请输入完整的 HTTP 或 HTTPS 网址。", true),
+                    Some(_) => ("无法打开默认浏览器。可复制网址后手动打开", true),
+                    None => ("请输入完整的 HTTP 或 HTTPS 网址", true),
                 });
             }
             if ui
@@ -265,7 +272,7 @@ impl Editor {
                 .clicked()
             {
                 ui.ctx().copy_text(self.url.trim().to_owned());
-                self.feedback = Some(("已复制网址。", false));
+                self.feedback = Some(("已复制网址", false));
             }
         });
     }
@@ -284,10 +291,10 @@ impl Editor {
             Kind::Credentials => {
                 let username = self.username.trim();
                 if username.is_empty() || self.password.is_empty() {
-                    return Err("请输入账号和密码。");
+                    return Err("请输入账号和密码");
                 }
                 if self.key.is_none() {
-                    return Err("请输入有效的 Base32 2FA 密钥。");
+                    return Err("请输入有效的 Base32 2FA 密钥");
                 }
                 Details::Credentials {
                     username: username.to_owned(),
@@ -298,7 +305,7 @@ impl Editor {
             Kind::Extraction => {
                 let (code, url) = (self.code.trim(), self.url.trim());
                 if code.is_empty() || store::website(url).is_none() {
-                    return Err("请输入提取码和完整的 HTTP 或 HTTPS 网址。");
+                    return Err("请输入提取码和完整的 HTTP 或 HTTPS 网址");
                 }
                 Details::Extraction {
                     code: code.to_owned(),
@@ -328,7 +335,7 @@ impl Editor {
                 url.zeroize();
             }
         }
-        result.map_err(|_| "保存失败。请检查本地数据库是否可写，已有账号请重新打开后再试。")
+        result.map_err(|_| "保存失败。请检查本地数据库是否可写，已有账号请重新打开后再试")
     }
 }
 

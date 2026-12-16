@@ -32,7 +32,16 @@ pub(crate) fn setup(ctx: &Context) -> egui::TextureHandle {
         fonts.families.entry(family).or_default().push(font.into());
     }
     ctx.set_fonts(fonts);
-    ctx.all_styles_mut(|style| {
+    // Keep black text legible even when Windows uses a dark theme.
+    ctx.set_theme(egui::Theme::Light);
+    ctx.style_mut(|style| {
+        let visuals = &mut style.visuals;
+        visuals.override_text_color = Some(Color32::BLACK);
+        visuals.weak_text_color = Some(Color32::BLACK);
+        visuals.widgets.active.fg_stroke.color = Color32::BLACK;
+        visuals.selection.stroke.color = Color32::BLACK;
+        visuals.error_fg_color = Color32::BLACK;
+        visuals.disabled_alpha = 1.0;
         for (kind, size) in [
             (TextStyle::Body, 15.0),
             (TextStyle::Button, 15.0),
@@ -59,6 +68,10 @@ pub(crate) fn setup(ctx: &Context) -> egui::TextureHandle {
     )
 }
 
+pub(crate) fn hint(ui: &mut egui::Ui, text: impl Into<String>) {
+    ui.label(RichText::new(text).small().color(Color32::from_gray(102)));
+}
+
 pub(crate) fn footer(ui: &mut egui::Ui, mark: &egui::TextureHandle) -> bool {
     let mut failed = false;
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -74,14 +87,6 @@ pub(crate) fn footer(ui: &mut egui::Ui, mark: &egui::TextureHandle) -> bool {
         ui.label(RichText::new("Copyright(C) 2026 Alex Niu").small().weak());
     });
     failed
-}
-
-pub(crate) fn accent(ui: &egui::Ui) -> Color32 {
-    if ui.visuals().dark_mode {
-        Color32::from_rgb(117, 225, 210)
-    } else {
-        Color32::from_rgb(15, 107, 97)
-    }
 }
 
 pub(crate) fn open_website(url: &str) -> bool {

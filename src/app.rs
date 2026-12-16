@@ -72,7 +72,7 @@ impl App {
             app.refresh(None);
         } else {
             app.message = Some((
-                "无法打开本地账号数据库。请检查文件权限或数据库版本后重新启动。",
+                "无法打开本地账号数据库。请检查文件权限或数据库版本后重新启动",
                 true,
             ));
         }
@@ -92,7 +92,7 @@ impl App {
             Ok(rows) => self.accounts = rows,
             Err(_) => {
                 self.accounts.clear();
-                self.message = Some(("无法读取账号列表。", true));
+                self.message = Some(("无法读取账号列表", true));
             }
         }
         self.selected = selected.filter(|id| self.accounts.iter().any(|account| account.id == *id));
@@ -117,7 +117,7 @@ impl App {
                                 error: None,
                             }))
                         }
-                        Err(_) => self.message = Some(("无法读取归档设置。", true)),
+                        Err(_) => self.message = Some(("无法读取归档设置", true)),
                     }
                 }
             });
@@ -145,12 +145,17 @@ impl App {
         let archived = self.tab == Tab::Archive;
         if archived {
             match self.retention {
-                Some(0) => ui.weak("已关闭归档自动删除。"),
-                Some(days) => ui.weak(format!("归档超过 {days} 天的账号会在当天首次启动时删除。")),
-                None => ui.weak("无法读取归档设置。"),
-            };
+                Some(0) => branding::hint(ui, "已关闭归档自动删除"),
+                Some(days) => branding::hint(
+                    ui,
+                    format!("归档超过 {days} 天的账号会在当天首次启动时删除"),
+                ),
+                None => {
+                    ui.label("无法读取归档设置");
+                }
+            }
         } else {
-            ui.weak("双击列表中的条目查看详情。");
+            branding::hint(ui, "双击列表中的条目查看详情");
         }
         let height = (ui.available_height() - 45.0).max(90.0);
         let mut open = None;
@@ -211,7 +216,7 @@ impl App {
                             "还没有保存账号"
                         });
                         if !archived {
-                            ui.weak("点击「新增账号」保存第一条记录。");
+                            ui.weak("点击「新增账号」保存第一条记录");
                         }
                     });
                 }
@@ -247,7 +252,7 @@ impl App {
                     {
                         self.dialog = Some(Dialog::Confirm(Confirm {
                             title: "删除归档账号",
-                            message: format!("确定永久删除「{}」？此操作不可回退。", account.name),
+                            message: format!("确定永久删除「{}」？此操作不可回退", account.name),
                             label: "确认删除",
                             action: Action::DeleteAccount(account.id),
                         }));
@@ -258,7 +263,7 @@ impl App {
                         && let Some(id) = self.selected
                     {
                         let result = self.store.restore(id);
-                        self.finish_change(result, "已移出归档，可在「账号」中查看。");
+                        self.finish_change(result, "已移出归档，可在「账号」中查看");
                     }
                 } else if ui
                     .add_enabled(selected.is_some(), Button::new("归档"))
@@ -286,12 +291,12 @@ impl App {
                 Ok(Some((details, purchase))) => Some((id, details, purchase)),
                 Ok(None) => {
                     self.refresh(None);
-                    self.message = Some(("这条账号已不存在。", true));
+                    self.message = Some(("这条账号已不存在", true));
                     return;
                 }
                 Err(_) => {
                     self.message = Some((
-                        "无法读取账号。请确认当前 Windows 用户可以访问此数据库。",
+                        "无法读取账号。请确认当前 Windows 用户可以访问此数据库",
                         true,
                     ));
                     return;
@@ -311,10 +316,10 @@ impl App {
                 if changed {
                     (done, false)
                 } else {
-                    ("这条账号的状态已变更，请查看当前列表。", true)
+                    ("这条账号的状态已变更，请查看当前列表", true)
                 }
             }
-            Err(_) => ("无法更新账号列表。请切换视图后重试。", true),
+            Err(_) => ("无法更新账号列表。请切换视图后重试", true),
         });
     }
 
@@ -348,18 +353,18 @@ impl App {
                 Some(true) => match confirm.action {
                     Action::Archive(id) => {
                         let result = self.store.archive(id, Local::now().date_naive());
-                        self.finish_change(result, "已归档，可在「已归档」中查看。");
+                        self.finish_change(result, "已归档，可在「已归档」中查看");
                         None
                     }
                     Action::DeleteAccount(id) => {
                         let result = self.store.delete_archived(id);
-                        self.finish_change(result, "已删除归档账号。");
+                        self.finish_change(result, "已删除归档账号");
                         None
                     }
                     Action::DeleteDatabase(mut form) => match self.store.delete_database() {
                         Ok(()) => { ctx.send_viewport_cmd(egui::ViewportCommand::Close); None }
                         Err(_) => {
-                            form.error = Some("无法删除数据库，请关闭正在使用该文件的程序并检查权限。");
+                            form.error = Some("无法删除数据库，请关闭正在使用该文件的程序并检查权限");
                             Some(Dialog::Settings(form))
                         }
                     },
@@ -373,7 +378,7 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         egui::TopBottomPanel::bottom("copyright").show(ctx, |ui| {
             if branding::footer(ui, &self.github) {
-                self.message = Some(("无法打开默认浏览器。", true));
+                self.message = Some(("无法打开默认浏览器", true));
             }
         });
         egui::CentralPanel::default()
@@ -424,7 +429,7 @@ impl Settings {
             {
                 self.error = None;
             }
-            ui.weak("设为 0 可关闭归档自动删除。");
+            ui.weak("设为 0 可关闭归档自动删除");
             if let Some(error) = self.error {
                 feedback(ui, error, true);
             }
@@ -440,9 +445,9 @@ impl Settings {
                             if store.set_retention_days(days).is_ok() {
                                 return SettingsOutcome::Saved(days);
                             }
-                            self.error = Some("无法保存设置，请检查数据库是否可写。");
+                            self.error = Some("无法保存设置，请检查数据库是否可写");
                         }
-                        _ => self.error = Some("请输入 0 至 2147483647 的整数天数。"),
+                        _ => self.error = Some("请输入 0 至 2147483647 的整数天数"),
                     }
                 }
                 if ui.button("取消").clicked() {

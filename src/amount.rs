@@ -1,7 +1,7 @@
 const MAX_CENTS: i64 = 999_999_999_999_999;
 
 pub(crate) fn parse_cents(text: &str) -> Result<Option<i64>, &'static str> {
-    const INVALID: &str = "购买金额请输入非负数字，最多 13 位整数和 2 位小数，或留空。";
+    const INVALID: &str = "购买金额请输入非负数字，最多 13 位整数和 2 位小数，或留空";
     let text = text.trim();
     if text.is_empty() {
         return Ok(None);

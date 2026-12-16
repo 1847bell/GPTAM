@@ -7,6 +7,7 @@ use egui_extras::{Column, TableBuilder};
 use rust_xlsxwriter::{Format, Workbook};
 
 use crate::amount::format_cents;
+use crate::branding;
 use crate::calendar::date_picker;
 use crate::store::{PurchaseEntry, Store};
 
@@ -63,7 +64,7 @@ impl Finance {
                 self.error = None;
                 if self.export().is_err() {
                     self.error =
-                        Some("无法保存 Excel 文件，请检查路径权限，或关闭已打开的同名文件。");
+                        Some("无法保存 Excel 文件，请检查路径权限，或关闭已打开的同名文件");
                 }
             }
         });
@@ -71,7 +72,10 @@ impl Finance {
         if !self.summary.is_empty() {
             ui.strong(&self.summary);
         }
-        ui.weak("筛选包含起止日期。清除两端日期后，也会显示未填写购买日期的记录。");
+        branding::hint(
+            ui,
+            "筛选包含起止日期。清除两端日期后，也会显示未填写购买日期的记录",
+        );
         if let Some(error) = self.error {
             ui.colored_label(ui.visuals().error_fg_color, error);
         }
@@ -84,10 +88,10 @@ impl Finance {
         self.needs_reload = false;
         self.error = None;
         let result = match (self.from, self.through) {
-            (Some(from), Some(through)) if from > through => Err("开始日期不能晚于结束日期。"),
+            (Some(from), Some(through)) if from > through => Err("开始日期不能晚于结束日期"),
             _ => store
                 .purchases(self.from, self.through)
-                .map_err(|_| "无法读取购买记录。"),
+                .map_err(|_| "无法读取购买记录"),
         };
         match result {
             Ok(rows) => {
