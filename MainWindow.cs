@@ -75,7 +75,7 @@ internal sealed class MainWindow : Form
         header.Controls.Add(ButtonRow(add, settings), 1, 0);
         layout.Controls.Add(header, 0, 0);
 
-        accounts.Columns.Add("账号 / 提取网站");
+        accounts.Columns.Add("账号/备注");
         accounts.Columns.Add("类型", 112);
         accounts.SizeChanged += (_, _) => SizeAccountColumns();
         accounts.SelectedIndexChanged += (_, _) => EnableAccountActions();
@@ -248,7 +248,7 @@ internal sealed class MainWindow : Form
                 return;
             }
 
-            using var editor = new AccountWindow(store, account?.Id, record?.Details, record?.Purchase ?? default);
+            using var editor = new AccountWindow(store, account?.Id, record?.Details, record?.Purchase ?? default, record?.Note ?? "");
             if (editor.ShowDialog(this) == DialogResult.OK)
                 RefreshAccounts(editor.SavedId);
         }

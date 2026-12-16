@@ -8,6 +8,8 @@ namespace GPTAM;
 
 internal sealed class FinanceView : UserControl
 {
+    private const string AccountHeading = "账号/备注";
+
     private readonly CalendarPicker FromDate = new("开始日期", "不限") { Name = nameof(FromDate) };
     private readonly CalendarPicker ThroughDate = new("结束日期", "不限") { Name = nameof(ThroughDate) };
     private readonly Button ExportButton = new() { Name = nameof(ExportButton), Text = "导出 Excel", AutoSize = true, Enabled = false };
@@ -54,7 +56,7 @@ internal sealed class FinanceView : UserControl
         filters.Controls.Add(ExportButton);
 
         Purchases.Columns.AddRange(
-            CreateColumn("账号 / 网站", 34, 92),
+            CreateColumn(AccountHeading, 34, 92),
             CreateColumn("类型", 14, 66),
             CreateColumn("购买日期", 16, 96),
             CreateColumn("金额", 22, 96, DataGridViewContentAlignment.MiddleRight),
@@ -219,7 +221,7 @@ internal sealed class FinanceView : UserControl
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.AddWorksheet("财务统计");
-        string[] headings = ["账号 / 网站", "类型", "购买日期", "购买金额", "状态"];
+        string[] headings = [AccountHeading, "类型", "购买日期", "购买金额", "状态"];
         for (int column = 0; column < headings.Length; column++)
             sheet.Cell(1, column + 1).Value = headings[column];
         sheet.Row(1).Style.Font.Bold = true;

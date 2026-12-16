@@ -62,6 +62,8 @@ internal sealed class AccountStore(string databasePath)
             MigrateToVersion2(command);
         if (version < 3)
             MigrateToVersion3(command);
+        if (version < 4)
+            MigrateToVersion4(command);
 
         command.CommandText = "SELECT archive_retention_days FROM settings WHERE id = 1";
         int retentionDays = (int)(long)command.ExecuteScalar()!;
@@ -155,6 +157,16 @@ internal sealed class AccountStore(string databasePath)
         command.ExecuteNonQuery();
     }
 
+    private static void MigrateToVersion4(SqliteCommand command)
+    {
+        command.CommandText = """
+            ALTER TABLE accounts ADD COLUMN note TEXT NOT NULL DEFAULT '';
+            UPDATE accounts SET note = name;
+            PRAGMA user_version = 4;
+            """;
+        command.ExecuteNonQuery();
+    }
+
     public int ArchiveRetentionDays()
     {
         using var connection = Open();
@@ -179,8 +191,8 @@ internal sealed class AccountStore(string databasePath)
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = archived
-            ? "SELECT id, kind, name FROM accounts WHERE archived_day IS NOT NULL ORDER BY archived_day DESC, id DESC"
-            : "SELECT id, kind, name FROM accounts WHERE archived_day IS NULL ORDER BY id DESC";
+            ? "SELECT id, kind, CASE WHEN kind = 2 THEN note ELSE name END FROM accounts WHERE archived_day IS NOT NULL ORDER BY archived_day DESC, id DESC"
+            : "SELECT id, kind, CASE WHEN kind = 2 THEN note ELSE name END FROM accounts WHERE archived_day IS NULL ORDER BY id DESC";
         using var rows = command.ExecuteReader();
         var result = new List<AccountSummary>();
         while (rows.Read())
@@ -221,7 +233,8 @@ internal sealed class AccountStore(string databasePath)
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id, kind, name, purchase_day, purchase_amount_cents, archived_day IS NOT NULL
+            SELECT id, kind, CASE WHEN kind = 2 THEN note ELSE name END,
+                purchase_day, purchase_amount_cents, archived_day IS NOT NULL
             FROM accounts
             WHERE (purchase_day IS NOT NULL OR purchase_amount_cents IS NOT NULL)
               AND ($from IS NULL OR purchase_day >= $from)
@@ -241,11 +254,11 @@ internal sealed class AccountStore(string databasePath)
         return result;
     }
 
-    public (AccountDetails Details, PurchaseInfo Purchase)? Read(long id)
+    public (AccountDetails Details, PurchaseInfo Purchase, string Note)? Read(long id)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT payload, purchase_day, purchase_amount_cents FROM accounts WHERE id = $id";
+        command.CommandText = "SELECT payload, purchase_day, purchase_amount_cents, note FROM accounts WHERE id = $id";
         command.Parameters.AddWithValue("$id", id);
         using var row = command.ExecuteReader();
         if (!row.Read())
@@ -256,7 +269,7 @@ internal sealed class AccountStore(string databasePath)
         {
             var details = JsonSerializer.Deserialize<AccountDetails>(clear)
                 ?? throw new JsonException("Missing account details.");
-            return (details, ReadPurchase(row, 1));
+            return (details, ReadPurchase(row, 1), row.GetString(3));
         }
         finally
         {
@@ -268,8 +281,10 @@ internal sealed class AccountStore(string databasePath)
         row.IsDBNull(column) ? null : DateOnly.FromDayNumber(row.GetInt32(column)),
         row.IsDBNull(column + 1) ? null : row.GetInt64(column + 1) / 100m);
 
-    public long Save(long? id, AccountDetails details, PurchaseInfo purchase)
+    public long Save(long? id, AccountDetails details, PurchaseInfo purchase, string note)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(note);
+
         var (kind, name) = details switch
         {
             Credentials credentials => (AccountKind.Credentials, credentials.Username),
@@ -282,7 +297,7 @@ internal sealed class AccountStore(string databasePath)
         if (id is long existingId)
         {
             command.CommandText = """
-                UPDATE accounts SET name = $name, payload = $payload,
+                UPDATE accounts SET name = $name, payload = $payload, note = $note,
                     purchase_day = $purchaseDay, purchase_amount_cents = $amount
                 WHERE id = $id AND kind = $kind RETURNING id
                 """;
@@ -291,8 +306,8 @@ internal sealed class AccountStore(string databasePath)
         else
         {
             command.CommandText = """
-                INSERT INTO accounts (kind, name, payload, purchase_day, purchase_amount_cents)
-                VALUES ($kind, $name, $payload, $purchaseDay, $amount) RETURNING id
+                INSERT INTO accounts (kind, name, payload, purchase_day, purchase_amount_cents, note)
+                VALUES ($kind, $name, $payload, $purchaseDay, $amount, $note) RETURNING id
                 """;
         }
 
@@ -309,6 +324,7 @@ internal sealed class AccountStore(string databasePath)
 
         command.Parameters.AddWithValue("$kind", (int)kind);
         command.Parameters.AddWithValue("$name", name);
+        command.Parameters.AddWithValue("$note", note.Trim());
         command.Parameters.Add("$purchaseDay", SqliteType.Integer).Value = (object?)purchase.Date?.DayNumber ?? DBNull.Value;
         command.Parameters.Add("$amount", SqliteType.Integer).Value =
             purchase.Amount is decimal amount ? (long)(amount * 100) : DBNull.Value;

@@ -19,6 +19,7 @@ internal sealed class AccountWindow : Form
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 200 };
     private readonly TableLayoutPanel credentialsFields = CreateFields("CredentialsFields");
     private readonly TableLayoutPanel extractionFields = CreateFields("ExtractionFields");
+    private readonly TextBox noteInput = CreateInput("NoteInput", "备注（必填）");
     private readonly TextBox username = CreateInput("Username", "账号", "邮箱或用户名");
     private readonly TextBox password = CreateInput("Password", "密码", masked: true);
     private readonly TextBox totpSecret = CreateInput("TotpSecret", "2FA 密钥", "Base32 共享密钥", masked: true);
@@ -43,8 +44,10 @@ internal sealed class AccountWindow : Form
     private long lastSecond = long.MinValue;
     private long lastStep = long.MinValue;
     private bool feedbackIsError;
+    private bool noteManuallyEdited;
+    private bool settingDefaultNote;
 
-    internal AccountWindow(AccountStore store, long? id, AccountDetails? details, PurchaseInfo purchase)
+    internal AccountWindow(AccountStore store, long? id, AccountDetails? details, PurchaseInfo purchase, string note)
     {
         this.store = store;
         this.id = id;
@@ -61,6 +64,7 @@ internal sealed class AccountWindow : Form
                 extractionUrl.Text = extraction.Url;
                 break;
         }
+        noteInput.Text = note;
         purchaseDatePicker.SelectedDate = id is null ? DateOnly.FromDateTime(DateTime.Today) : purchase.Date;
         purchaseAmountInput.Text = purchase.Amount?.ToString("0.00", CultureInfo.CurrentCulture) ?? "";
 
@@ -69,7 +73,7 @@ internal sealed class AccountWindow : Form
         StartPosition = FormStartPosition.CenterParent;
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(550, 385);
+        ClientSize = new Size(550, 415);
         MinimumSize = new Size(540, 320);
         MinimizeBox = false;
         MaximizeBox = false;
@@ -119,6 +123,7 @@ internal sealed class AccountWindow : Form
         }
         fields.RowStyles[0].SizeType = SizeType.Absolute;
         fields.RowStyles[0].Height = 32;
+        AddRow(fields, "备注（必填）", noteInput);
 
         AddRow(credentialsFields, "账号", username,
             CreateButton("CopyUsernameButton", "复制账号", (_, _) => Copy(username.Text.Trim(), "账号")));
@@ -183,8 +188,14 @@ internal sealed class AccountWindow : Form
         AcceptButton = save;
         CancelButton = cancel;
 
-        foreach (var input in new[] { username, password, totpSecret, extractionCode, extractionUrl, purchaseAmountInput })
+        foreach (var input in new[] { noteInput, username, password, totpSecret, extractionCode, extractionUrl, purchaseAmountInput })
             input.TextChanged += (_, _) => ClearError();
+        noteInput.TextChanged += (_, _) =>
+        {
+            if (!settingDefaultNote)
+                noteManuallyEdited = true;
+        };
+        extractionUrl.TextChanged += (_, _) => RefreshDefaultNote();
         purchaseDatePicker.SelectedDateChanged += (_, _) => ClearError();
         totpSecret.TextChanged += (_, _) => RefreshTotp();
         timer.Tick += (_, _) => UpdateTotp();
@@ -282,8 +293,20 @@ internal sealed class AccountWindow : Form
     {
         credentialsFields.Visible = kind == AccountKind.Credentials;
         extractionFields.Visible = kind == AccountKind.Extraction;
+        RefreshDefaultNote();
         SetFeedback("");
         RefreshTotp();
+    }
+
+    private void RefreshDefaultNote()
+    {
+        if (id is not null || noteManuallyEdited)
+            return;
+
+        var website = kind == AccountKind.Extraction ? Extraction.ParseWebsite(extractionUrl.Text.Trim()) : null;
+        settingDefaultNote = true;
+        noteInput.Text = website?.Host.Trim('[', ']') ?? "";
+        settingDefaultNote = false;
     }
 
     private void RefreshTotp()
@@ -326,6 +349,14 @@ internal sealed class AccountWindow : Form
 
     private void Save(object? sender, EventArgs e)
     {
+        var note = noteInput.Text.Trim();
+        if (note.Length == 0)
+        {
+            SetFeedback("请输入备注。", error: true);
+            noteInput.Focus();
+            return;
+        }
+
         AccountDetails details;
         if (kind == AccountKind.Credentials)
         {
@@ -376,7 +407,7 @@ internal sealed class AccountWindow : Form
 
         try
         {
-            SavedId = store.Save(id, details, new PurchaseInfo(purchaseDatePicker.SelectedDate, purchaseAmount));
+            SavedId = store.Save(id, details, new PurchaseInfo(purchaseDatePicker.SelectedDate, purchaseAmount), note);
             DialogResult = DialogResult.OK;
         }
         catch (Exception ex) when (ex is SqliteException or CryptographicException or InvalidOperationException)
