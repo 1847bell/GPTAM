@@ -1,0 +1,37 @@
+[package]
+name = "gptam"
+version = "1.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+repository = "https://github.com/1847bell/GPTAM"
+
+[[bin]]
+name = "GPTAM"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+data-encoding = "2"
+eframe = { version = "0.33.3", default-features = false, features = ["accesskit", "default_fonts", "glow"] }
+egui_extras = { version = "0.33.3", default-features = false }
+hmac = "0.12"
+image = { version = "0.25.9", default-features = false, features = ["ico"] }
+rfd = { version = "0.15.4", default-features = false }
+rusqlite = { version = "0.38", features = ["bundled", "functions"] }
+rust_xlsxwriter = { version = "0.93", features = ["chrono"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+url = "2"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+zeroize = "1"
+
+[build-dependencies]
+embed-resource = "3.0.6"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+strip = true

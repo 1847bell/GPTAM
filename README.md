@@ -1,22 +1,21 @@
 # GPTAM · 本地 GPT 账号管理器
 
-GPTAM 是用 C#、.NET 10、Avalonia 和 TKCode.Arc 构建的 Windows 桌面应用。它用 SQLite 保存账号、密码、2FA 密钥和反代提取信息。
+GPTAM 是用 Rust 和 egui 构建的 Windows 桌面应用。它用 SQLite 保存账号、密码、2FA 密钥和反代提取信息。
 
 ## 安装与运行
 
-Windows x64 发布包 `GPTAM-win-x64.zip` 需要本机安装 [.NET 10 Runtime（Windows x64）](https://dotnet.microsoft.com/download/dotnet/10.0#runtime-10.0)。安装后解压，双击 `GPTAM.exe`。
+下载 Windows x64 发布包 `GPTAM-win-x64.zip`，解压后双击 `GPTAM.exe`。运行不需要安装 .NET Runtime。
 
-从源码运行需要 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)。
+从源码构建需要 [Rust MSVC 工具链](https://www.rust-lang.org/tools/install)、Visual Studio 的 C++ 生成工具和 Windows SDK。
 
 ```powershell
-dotnet run --project GPTAM.csproj
+cargo run --locked --bin GPTAM
 ```
 
-生成依赖本机 .NET 10 Runtime 的 Windows x64 单文件程序。
+生成 Windows x64 发布包。
 
 ```powershell
-dotnet publish GPTAM.csproj -c Release -r win-x64 --no-self-contained -p:PublishSelfContained=false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded -o bin/publish/GPTAM
-Compress-Archive -Path bin/publish/GPTAM/GPTAM.exe, bin/publish/GPTAM/THIRD-PARTY-NOTICES.txt, LICENSE -DestinationPath bin/publish/GPTAM-win-x64.zip -Force
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-windows.ps1
 ```
 
 ## 使用说明
@@ -61,5 +60,7 @@ Compress-Archive -Path bin/publish/GPTAM/GPTAM.exe, bin/publish/GPTAM/THIRD-PART
 ## 本地数据
 
 数据库保存在 `%LOCALAPPDATA%\GPTAccountManager\accounts.db`。密码、2FA 密钥、提取码和完整提取网址使用当前 Windows 用户的 DPAPI 加密。账号名和反代站点的主机名用于列表展示。备份可以在同一 Windows 用户环境下使用。
+
+Rust 版沿用旧版数据库路径，可在原 Windows 用户下直接打开 .NET 版创建的数据库。
 
 项目按 [GPL-3.0](LICENSE) 发布。第三方图标声明见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。
