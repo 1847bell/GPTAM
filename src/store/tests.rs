@@ -44,12 +44,13 @@ fn v0_migrates_legacy_credentials_and_preserves_ids() -> Result<()> {
     let active = store.list(false)?;
     assert_eq!(active[0].id, 42);
     assert_eq!(active[0].name, "sample");
-    let (details, purchase) = store.read(42)?.unwrap();
+    let (details, purchase, note) = store.read(42)?.unwrap();
     assert!(
         matches!(details, Details::Credentials { ref username, ref password, ref totp_secret }
         if username == "sample" && password == "p\"" && totp_secret == "DEMO")
     );
     assert!(purchase.date.is_none() && purchase.cents.is_none());
+    assert_eq!(note, "sample");
 
     assert!(store.archive(42, date(2025, 6, 5))?);
     assert!(!store.archive(42, date(2025, 6, 6))?);
@@ -58,7 +59,7 @@ fn v0_migrates_legacy_credentials_and_preserves_ids() -> Result<()> {
     assert!(store.archive(42, date(2025, 6, 5))?);
     assert!(store.delete_archived(42)?);
     assert!(store.read(42)?.is_none());
-    assert!(store.save(None, &details, Purchase::default())? > 42);
+    assert!(store.save(None, &details, Purchase::default(), "备注")? > 42);
     Ok(())
 }
 
@@ -86,9 +87,10 @@ fn v1_migrates_archive_and_preserves_daily_marker() -> Result<()> {
     )?;
     assert_eq!(archived_day, 0);
     assert_eq!(store.list(true)?[0].id, 9);
-    let (details, _) = store.read(9)?.unwrap();
+    let (details, _, note) = store.read(9)?.unwrap();
     assert!(matches!(details, Details::Extraction { code, url }
         if code == "dummy" && url == "https://example.test/"));
+    assert_eq!(note, "example.test");
     store.initialize(date(2025, 6, 6))?;
     assert!(store.list(true)?.is_empty());
     Ok(())
@@ -133,7 +135,7 @@ fn v2_converts_utc_archive_ticks_and_local_purchase_ticks() -> Result<()> {
 }
 
 #[test]
-fn v3_cleanup_is_strict_daily_and_rolls_back_on_failure() -> Result<()> {
+fn archive_cleanup_is_strict_daily_and_rolls_back_on_failure() -> Result<()> {
     let (_dir, store, con) = legacy_store("")?;
     let today = date(2025, 6, 20);
     store.initialize(date(2025, 6, 19))?;
@@ -179,10 +181,14 @@ fn saved_payload_matches_legacy_json_and_finance_keeps_amount_only_rows() -> Res
         date: None,
         cents: Some(1_234),
     };
-    assert!(store.save(None, &details, purchase).is_err());
+    assert!(store.save(None, &details, purchase, "备注").is_err());
     assert!(!path.exists());
     store.initialize(date(2025, 6, 5))?;
-    let id = store.save(None, &details, purchase)?;
+    assert!(store.save(None, &details, purchase, " \u{3000} ").is_err());
+    assert!(store.list(false)?.is_empty());
+    let id = store.save(None, &details, purchase, "  示例备注  ")?;
+    assert_eq!(store.read(id)?.unwrap().2, "示例备注");
+    assert_eq!(store.list(false)?[0].name, "示例备注");
     let con = Connection::open(&path)?;
     let encrypted: Vec<u8> =
         con.query_row("SELECT payload FROM accounts WHERE id = ?1", [id], |r| {
@@ -196,7 +202,7 @@ fn saved_payload_matches_legacy_json_and_finance_keeps_amount_only_rows() -> Res
         })
     );
     let rows = store.purchases(None, None)?;
-    assert_eq!(rows[0].account.name, "xn--fsqu00a.test");
+    assert_eq!(rows[0].account.name, "示例备注");
     assert_eq!(rows[0].purchase.cents, Some(1_234));
     assert!(store.purchases(None, Some(date(2025, 6, 5)))?.is_empty());
     let wrong_kind = Details::Credentials {
@@ -206,7 +212,7 @@ fn saved_payload_matches_legacy_json_and_finance_keeps_amount_only_rows() -> Res
     };
     assert!(
         store
-            .save(Some(id), &wrong_kind, Purchase::default())
+            .save(Some(id), &wrong_kind, Purchase::default(), "备注")
             .is_err()
     );
     let day = date(2025, 6, 5);
@@ -214,9 +220,14 @@ fn saved_payload_matches_legacy_json_and_finance_keeps_amount_only_rows() -> Res
         date: Some(day),
         cents: None,
     };
-    assert_eq!(store.save(Some(id), &details, updated)?, id);
+    assert_eq!(store.save(Some(id), &details, updated, "新备注")?, id);
+    assert!(store.archive(id, day)?);
+    assert_eq!(store.list(true)?[0].name, "新备注");
+    assert_eq!(store.read(id)?.unwrap().2, "新备注");
     let rows = store.purchases(Some(day), Some(day))?;
     assert_eq!(rows.len(), 1);
+    assert!(rows[0].archived);
+    assert_eq!(rows[0].account.name, "新备注");
     assert_eq!(rows[0].purchase.date, Some(day));
     assert!(rows[0].purchase.cents.is_none());
     drop(con);

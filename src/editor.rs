@@ -24,6 +24,8 @@ pub(crate) struct Editor {
     key: Option<Zeroizing<Vec<u8>>>,
     code: String,
     url: String,
+    note: String,
+    note_edited: bool,
     date: Option<NaiveDate>,
     amount: String,
     reveal: bool,
@@ -31,7 +33,7 @@ pub(crate) struct Editor {
 }
 
 impl Editor {
-    pub(crate) fn new(existing: Option<(i64, Details, Purchase)>) -> Self {
+    pub(crate) fn new(existing: Option<(i64, Details, Purchase, String)>) -> Self {
         let mut editor = Self {
             id: None,
             kind: Kind::Credentials,
@@ -41,13 +43,16 @@ impl Editor {
             key: None,
             code: String::new(),
             url: String::new(),
+            note: String::new(),
+            note_edited: false,
             date: Some(Local::now().date_naive()),
             amount: String::new(),
             reveal: false,
             feedback: None,
         };
-        if let Some((id, details, purchase)) = existing {
+        if let Some((id, details, purchase, note)) = existing {
             editor.id = Some(id);
+            editor.note = note;
             editor.date = purchase.date;
             if let Some(cents) = purchase.cents {
                 editor.amount = amount::format_cents(i128::from(cents));
@@ -85,6 +90,7 @@ impl Editor {
             egui::ScrollArea::vertical()
                 .max_height((ctx.content_rect().height() - 154.0).max(180.0))
                 .show(ui, |ui| {
+                    let previous_kind = self.kind;
                     ui.horizontal(|ui| {
                         ui.label("账号类型");
                         if self.id.is_none() {
@@ -94,9 +100,16 @@ impl Editor {
                             ui.strong(self.kind.label());
                         }
                     });
+                    if self.kind != previous_kind {
+                        self.update_default_note();
+                    }
                     match self.kind {
                         Kind::Credentials => self.credentials(ui),
                         Kind::Extraction => self.extraction(ui),
+                    }
+                    if field(ui, "备注", &mut self.note, "必填", false, None).0 {
+                        self.note_edited = true;
+                        self.feedback = None;
                     }
                     ui.separator();
                     ui.columns(2, |cols| {
@@ -256,6 +269,7 @@ impl Editor {
         .0
         {
             self.feedback = None;
+            self.update_default_note();
         }
         ui.horizontal(|ui| {
             if ui.button("打开提取网址 ↗").clicked() {
@@ -277,6 +291,20 @@ impl Editor {
         });
     }
 
+    fn update_default_note(&mut self) {
+        if self.id.is_some() || self.note_edited {
+            return;
+        }
+        self.note.clear();
+        if self.kind == Kind::Extraction
+            && let Some(url) = store::website(&self.url)
+            && let Some(host) = url.host_str()
+        {
+            self.note
+                .push_str(host.trim_start_matches('[').trim_end_matches(']'));
+        }
+    }
+
     fn field_feedback(&mut self, edited: bool, copied: bool, message: &'static str) {
         if copied {
             self.feedback = Some((message, false));
@@ -286,6 +314,10 @@ impl Editor {
     }
 
     fn save(&self, store: &Store) -> Result<i64, &'static str> {
+        let note = self.note.trim();
+        if note.is_empty() {
+            return Err("请输入备注");
+        }
         let cents = amount::parse_cents(&self.amount)?;
         let details = match self.kind {
             Kind::Credentials => {
@@ -320,6 +352,7 @@ impl Editor {
                 date: self.date,
                 cents,
             },
+            note,
         );
         match details {
             Details::Credentials {

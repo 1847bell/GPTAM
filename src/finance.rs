@@ -13,7 +13,7 @@ use crate::store::{PurchaseEntry, Store};
 
 const DATE_FORMAT: &str = "%Y-%m-%d";
 const SHEET_NAME: &str = "财务统计";
-const HEADINGS: [&str; 5] = ["账号 / 网站", "类型", "购买日期", "购买金额", "状态"];
+const HEADINGS: [&str; 5] = ["账号/备注", "类型", "购买日期", "购买金额", "状态"];
 
 #[derive(Default)]
 pub(crate) struct Finance {

@@ -106,7 +106,7 @@ impl Store {
         let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let version: i64 = tx.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         ensure!(
-            (0..=3).contains(&version),
+            (0..=4).contains(&version),
             "Unsupported account database version {version}"
         );
         if version == 0 {
@@ -117,6 +117,13 @@ impl Store {
         }
         if version < 3 {
             migrate_to_v3(&tx)?;
+        }
+        if version < 4 {
+            tx.execute_batch(
+                "ALTER TABLE accounts ADD COLUMN note TEXT NOT NULL DEFAULT '';
+                 UPDATE accounts SET note = name;
+                 PRAGMA user_version = 4;",
+            )?;
         }
 
         let retention = i64::from(retention_days(&tx)?);
@@ -140,20 +147,21 @@ impl Store {
     pub(crate) fn list(&self, archived: bool) -> Result<Vec<Account>> {
         let connection = self.open(OpenFlags::empty())?;
         let mut statement = connection.prepare(if archived {
-            "SELECT id, kind, name FROM accounts WHERE archived_day IS NOT NULL
-             ORDER BY archived_day DESC, id DESC"
+            "SELECT id, kind, CASE WHEN kind = 2 THEN note ELSE name END FROM accounts
+             WHERE archived_day IS NOT NULL ORDER BY archived_day DESC, id DESC"
         } else {
-            "SELECT id, kind, name FROM accounts WHERE archived_day IS NULL ORDER BY id DESC"
+            "SELECT id, kind, CASE WHEN kind = 2 THEN note ELSE name END FROM accounts
+             WHERE archived_day IS NULL ORDER BY id DESC"
         })?;
         Ok(statement
             .query_map([], read_account)?
             .collect::<rusqlite::Result<_>>()?)
     }
 
-    pub(crate) fn read(&self, id: i64) -> Result<Option<(Details, Purchase)>> {
+    pub(crate) fn read(&self, id: i64) -> Result<Option<(Details, Purchase, String)>> {
         let connection = self.open(OpenFlags::empty())?;
         let mut statement = connection.prepare(
-            "SELECT payload, purchase_day, purchase_amount_cents FROM accounts WHERE id = ?1",
+            "SELECT payload, purchase_day, purchase_amount_cents, note FROM accounts WHERE id = ?1",
         )?;
         let mut rows = statement.query([id])?;
         let Some(row) = rows.next()? else {
@@ -164,7 +172,7 @@ impl Store {
         // A deserializer error can quote arbitrary strings from a corrupted payload.
         let details = serde_json::from_slice(clear.as_bytes())
             .map_err(|_| anyhow::anyhow!("Invalid account details"))?;
-        Ok(Some((details, purchase)))
+        Ok(Some((details, purchase, row.get(3)?)))
     }
 
     pub(crate) fn save(
@@ -172,7 +180,10 @@ impl Store {
         id: Option<i64>,
         details: &Details,
         purchase: Purchase,
+        note: &str,
     ) -> Result<i64> {
+        let note = note.trim();
+        ensure!(!note.is_empty(), "Account note is required");
         let host;
         let (kind, name) = match details {
             Details::Credentials { username, .. } => (Kind::Credentials, username.as_str()),
@@ -194,9 +205,17 @@ impl Store {
         };
         if let Some(id) = id {
             let changed = connection.execute(
-                "UPDATE accounts SET name = ?1, payload = ?2, purchase_day = ?3, purchase_amount_cents = ?4
-                 WHERE kind = ?5 AND id = ?6",
-                params![name, payload.as_bytes(), day, purchase.cents, kind as i64, id],
+                "UPDATE accounts SET name = ?1, payload = ?2, purchase_day = ?3,
+                 purchase_amount_cents = ?4, note = ?5 WHERE kind = ?6 AND id = ?7",
+                params![
+                    name,
+                    payload.as_bytes(),
+                    day,
+                    purchase.cents,
+                    note,
+                    kind as i64,
+                    id
+                ],
             )?;
             ensure!(
                 changed != 0,
@@ -205,9 +224,9 @@ impl Store {
             Ok(id)
         } else {
             connection.execute(
-                "INSERT INTO accounts (name, payload, purchase_day, purchase_amount_cents, kind)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![name, payload.as_bytes(), day, purchase.cents, kind as i64],
+                "INSERT INTO accounts (name, payload, purchase_day, purchase_amount_cents, note, kind)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![name, payload.as_bytes(), day, purchase.cents, note, kind as i64],
             )?;
             Ok(connection.last_insert_rowid())
         }
@@ -262,7 +281,8 @@ impl Store {
     ) -> Result<Vec<PurchaseEntry>> {
         let connection = self.open(OpenFlags::empty())?;
         let mut statement = connection.prepare(
-            "SELECT id, kind, name, purchase_day, purchase_amount_cents, archived_day IS NOT NULL
+            "SELECT id, kind, CASE WHEN kind = 2 THEN note ELSE name END,
+                    purchase_day, purchase_amount_cents, archived_day IS NOT NULL
              FROM accounts
              WHERE (purchase_day IS NOT NULL OR purchase_amount_cents IS NOT NULL)
                AND (?1 IS NULL OR purchase_day >= ?1)

@@ -175,7 +175,7 @@ impl App {
                     .column(Column::exact(112.0))
                     .header(28.0, |mut header| {
                         header.col(|ui| {
-                            ui.strong("账号 / 提取网站");
+                            ui.strong("账号/备注");
                         });
                         header.col(|ui| {
                             ui.strong("类型");
@@ -288,7 +288,7 @@ impl App {
         let entry = match id {
             None => None,
             Some(id) => match self.store.read(id) {
-                Ok(Some((details, purchase))) => Some((id, details, purchase)),
+                Ok(Some((details, purchase, note))) => Some((id, details, purchase, note)),
                 Ok(None) => {
                     self.refresh(None);
                     self.message = Some(("这条账号已不存在", true));
