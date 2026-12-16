@@ -6,19 +6,17 @@
     <Copyright>Copyright(C) 2026 Alex Niu</Copyright>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
-    <PackageReference Include="TKCode.Arc" Version="1.3.4" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="Otp.NET" Version="1.4.1" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup>
-    <AvaloniaResource Include="img/gptam.ico" />
+    <EmbeddedResource Include="img/gptam.ico" LogicalName="GPTAM.Icon" />
+    <EmbeddedResource Include="img/github-mark.png" LogicalName="GPTAM.GitHubMark" />
     <None Update="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

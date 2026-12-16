@@ -1,10 +1,10 @@
 # GPTAM · 本地 GPT 账号管理器
 
-GPTAM 是用 C#、.NET 10、Avalonia 和 TKCode.Arc 构建的 Windows 桌面应用。它用 SQLite 保存账号、密码、2FA 密钥和反代提取信息。
+GPTAM 是用 C#、.NET 10 和原生 Windows Forms 构建的 Windows 桌面应用。它用 SQLite 保存账号、密码、2FA 密钥和反代提取信息。
 
 ## 安装与运行
 
-Windows x64 发布包 `GPTAM-win-x64.zip` 需要本机安装 [.NET 10 Runtime（Windows x64）](https://dotnet.microsoft.com/download/dotnet/10.0#runtime-10.0)。安装后解压，双击 `GPTAM.exe`。
+Windows x64 发布包 `GPTAM-win-x64.zip` 需要本机安装 [.NET 10 Desktop Runtime（Windows x64）](https://dotnet.microsoft.com/download/dotnet/10.0#desktop-10.0)。安装后解压，双击 `GPTAM.exe`。
 
 从源码运行需要 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)。
 
@@ -12,11 +12,11 @@ Windows x64 发布包 `GPTAM-win-x64.zip` 需要本机安装 [.NET 10 Runtime（
 dotnet run --project GPTAM.csproj
 ```
 
-生成依赖本机 .NET 10 Runtime 的 Windows x64 单文件程序。
+生成依赖本机 .NET 10 Desktop Runtime 的 Windows x64 单文件程序。
 
 ```powershell
-dotnet publish GPTAM.csproj -c Release -r win-x64 --no-self-contained -p:PublishSelfContained=false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded -o bin/publish/GPTAM
-Compress-Archive -Path bin/publish/GPTAM/GPTAM.exe, bin/publish/GPTAM/THIRD-PARTY-NOTICES.txt, LICENSE -DestinationPath bin/publish/GPTAM-win-x64.zip -Force
+dotnet publish GPTAM.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded -o bin/publish/WinForms/GPTAM
+Compress-Archive -Path bin/publish/WinForms/GPTAM/GPTAM.exe, bin/publish/WinForms/GPTAM/THIRD-PARTY-NOTICES.txt, LICENSE -DestinationPath bin/publish/WinForms/GPTAM-win-x64.zip -Force
 ```
 
 ## 使用说明
