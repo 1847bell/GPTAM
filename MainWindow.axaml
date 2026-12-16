@@ -30,7 +30,7 @@
             <Grid RowDefinitions="Auto,*">
                 <Border Padding="16,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
                     <Grid ColumnDefinitions="*,120" ColumnSpacing="12">
-                        <TextBlock Text="账号 / 提取网站" FontWeight="SemiBold" />
+                        <TextBlock Text="账号/备注" FontWeight="SemiBold" />
                         <TextBlock Grid.Column="1" Text="类型" FontWeight="SemiBold" />
                     </Grid>
                 </Border>

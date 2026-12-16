@@ -18,7 +18,7 @@
             <Grid RowDefinitions="Auto,*">
                 <Border Padding="12,8" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
                     <Grid ColumnDefinitions="*,66,102,86,54" ColumnSpacing="6">
-                        <TextBlock Text="账号 / 网站" FontWeight="SemiBold" />
+                        <TextBlock Text="账号/备注" FontWeight="SemiBold" />
                         <TextBlock Grid.Column="1" Text="类型" FontWeight="SemiBold" />
                         <TextBlock Grid.Column="2" Text="购买日期" FontWeight="SemiBold" />
                         <TextBlock Grid.Column="3" Text="金额" HorizontalAlignment="Right" FontWeight="SemiBold" />

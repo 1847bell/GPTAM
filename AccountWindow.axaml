@@ -66,6 +66,8 @@
                         </StackPanel>
                     </StackPanel>
 
+                    <arc:Input x:Name="NoteInput" Label="备注（必填）" AutomationProperties.Name="备注" />
+
                     <Grid ColumnDefinitions="3*,2*" ColumnSpacing="12">
                         <arc:DatePicker x:Name="PurchaseDatePicker" Classes="calendar-only" Label="购买日期（可空）"
                                         Placeholder="未填写" AutomationProperties.Name="购买日期" />

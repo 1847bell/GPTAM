@@ -21,9 +21,9 @@ Compress-Archive -Path bin/publish/GPTAM/GPTAM.exe, bin/publish/GPTAM/THIRD-PART
 
 ## 使用说明
 
-1. 点击「新增账号」，选择「账号密码」或「反代」。
+1. 点击「新增账号」，选择「账号密码」或「反代」。新增和修改时都需填写备注。
 2. 「账号密码」填写账号、密码和 Base32 格式的 2FA 密钥。程序在本地每 30 秒生成新的 6 位验证码。详情中可分别复制账号、密码和当前验证码。
-3. 「反代」填写提取码和完整的 HTTP 或 HTTPS 网址。详情中可复制提取码和网址，也可用默认浏览器打开网址。
+3. 「反代」填写提取码和完整的 HTTP 或 HTTPS 网址。新增时备注默认填入网址的主机名，也可自行修改。详情中可复制提取码和网址，也可用默认浏览器打开网址。
 4. 新增账号时可用日历选择购买日期，默认是本地当天，显示格式为 `yyyy-MM-dd`。购买日期和金额都可留空，也可在详情中修改。
 5. 在主列表选中账号，点击「归档」并确认。可在「已归档」中查看条目、移出归档，或确认后永久删除单条账号。
 6. 在「设置」调整归档保留天数，默认 15 天。程序每天首次启动时比较本地日期，删除归档日期距当天超过该天数的账号。设为 0 时关闭自动删除。
@@ -60,6 +60,6 @@ Compress-Archive -Path bin/publish/GPTAM/GPTAM.exe, bin/publish/GPTAM/THIRD-PART
 
 ## 本地数据
 
-数据库保存在 `%LOCALAPPDATA%\GPTAccountManager\accounts.db`。密码、2FA 密钥、提取码和完整提取网址使用当前 Windows 用户的 DPAPI 加密。账号名和反代站点的主机名用于列表展示。备份可以在同一 Windows 用户环境下使用。
+数据库保存在 `%LOCALAPPDATA%\GPTAccountManager\accounts.db`。密码、2FA 密钥、提取码和完整提取网址使用当前 Windows 用户的 DPAPI 加密。列表和 Excel 的「账号/备注」列中，账号密码记录显示账号，反代记录显示备注。备份可以在同一 Windows 用户环境下使用。
 
 项目按 [GPL-3.0](LICENSE) 发布。第三方图标声明见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。

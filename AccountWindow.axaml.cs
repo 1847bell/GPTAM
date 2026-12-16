@@ -16,11 +16,13 @@ public sealed partial class AccountWindow : Window
     private readonly AccountStore store;
     private readonly long? id;
     private readonly DispatcherTimer timer;
+    private bool noteEdited;
+    private bool updatingNote;
     private Totp? totp;
     private long lastSecond = long.MinValue;
     private long lastStep = long.MinValue;
 
-    internal AccountWindow(AccountStore store, long? id, AccountDetails? details, PurchaseInfo purchase)
+    internal AccountWindow(AccountStore store, long? id, AccountDetails? details, PurchaseInfo purchase, string? note)
     {
         this.store = store;
         this.id = id;
@@ -32,6 +34,7 @@ public sealed partial class AccountWindow : Window
         PurchaseDatePicker.Culture = CultureInfo.GetCultureInfo("zh-CN");
         PurchaseDatePicker.SelectedDate = id is null ? DateOnly.FromDateTime(DateTime.Today) : purchase.Date;
         PurchaseAmountInput.Text = purchase.Amount?.ToString("0.00", CultureInfo.CurrentCulture);
+        NoteInput.Text = note;
 
         switch (details)
         {
@@ -52,6 +55,19 @@ public sealed partial class AccountWindow : Window
         Closed += (_, _) => timer.Stop();
         TypePicker.SelectionChanged += (_, _) => SwitchFields();
         TotpSecret.TextChanged += (_, _) => RefreshTotp();
+        if (id is null)
+        {
+            NoteInput.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == TextBox.TextProperty && !updatingNote)
+                    noteEdited = true;
+            };
+            ExtractionUrl.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == TextBox.TextProperty)
+                    UpdateDefaultNote();
+            };
+        }
         AddHandler(TextBox.TextChangedEvent, (_, _) => Error.Text = null);
         RevealSecrets.IsCheckedChanged += (_, _) =>
             Password.RevealPassword = TotpSecret.RevealPassword = RevealSecrets.IsChecked == true;
@@ -64,8 +80,20 @@ public sealed partial class AccountWindow : Window
     {
         CredentialsFields.IsVisible = HasCredentials;
         ExtractionFields.IsVisible = !HasCredentials;
+        UpdateDefaultNote();
         SetFeedback(null);
         RefreshTotp();
+    }
+
+    private void UpdateDefaultNote()
+    {
+        if (id is not null || noteEdited)
+            return;
+
+        var host = HasCredentials ? null : Extraction.ParseWebsite(ExtractionUrl.Text?.Trim() ?? "")?.IdnHost;
+        updatingNote = true;
+        NoteInput.Text = host;
+        updatingNote = false;
     }
 
     private void RefreshTotp()
@@ -140,6 +168,14 @@ public sealed partial class AccountWindow : Window
             details = new Extraction(code, url);
         }
 
+        var note = NoteInput.Text?.Trim();
+        if (string.IsNullOrEmpty(note))
+        {
+            SetFeedback("请输入备注。", error: true);
+            NoteInput.Focus();
+            return;
+        }
+
         decimal? purchaseAmount = null;
         if (PurchaseAmountInput.Text?.Trim() is { Length: > 0 } amountText)
         {
@@ -154,7 +190,7 @@ public sealed partial class AccountWindow : Window
 
         try
         {
-            Close(store.Save(id, details, new PurchaseInfo(PurchaseDatePicker.SelectedDate, purchaseAmount)));
+            Close(store.Save(id, details, new PurchaseInfo(PurchaseDatePicker.SelectedDate, purchaseAmount), note));
         }
         catch (Exception ex) when (ex is SqliteException or CryptographicException or InvalidOperationException)
         {

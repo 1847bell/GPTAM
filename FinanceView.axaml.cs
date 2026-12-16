@@ -112,7 +112,7 @@ public sealed partial class FinanceView : UserControl
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.AddWorksheet("财务统计");
-        string[] headings = ["账号 / 网站", "类型", "购买日期", "购买金额", "状态"];
+        string[] headings = ["账号/备注", "类型", "购买日期", "购买金额", "状态"];
         for (int column = 0; column < headings.Length; column++)
             sheet.Cell(1, column + 1).Value = headings[column];
         sheet.Row(1).Style.Font.Bold = true;

@@ -176,7 +176,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var savedId = await new AccountWindow(store, account?.Id, details?.Details, details?.Purchase ?? default)
+            var savedId = await new AccountWindow(store, account?.Id, details?.Details, details?.Purchase ?? default, details?.Note)
                 .ShowDialog<long?>(this);
             if (savedId is not null)
                 RefreshAccounts(savedId);
