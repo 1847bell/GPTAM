@@ -157,8 +157,11 @@ internal sealed class MainWindow : Form
     private void SizeAccountColumns()
     {
         int typeWidth = LogicalToDeviceUnits(112);
-        accounts.Columns[0].Width = Math.Max(80, accounts.ClientSize.Width - typeWidth - SystemInformation.VerticalScrollBarWidth);
+        int reasonWidth = accounts.Columns.Count == 3 ? LogicalToDeviceUnits(100) : 0;
+        accounts.Columns[0].Width = Math.Max(80, accounts.ClientSize.Width - typeWidth - reasonWidth - SystemInformation.VerticalScrollBarWidth);
         accounts.Columns[1].Width = typeWidth;
+        if (reasonWidth > 0)
+            accounts.Columns[2].Width = reasonWidth;
     }
 
     private void SwitchAccountView()
@@ -175,6 +178,11 @@ internal sealed class MainWindow : Form
 
         if (accountPanel.Parent != page)
             page.Controls.Add(accountPanel);
+        if (ShowingArchive && accounts.Columns.Count == 2)
+            accounts.Columns.Add("归档原因");
+        else if (!ShowingArchive && accounts.Columns.Count == 3)
+            accounts.Columns.RemoveAt(2);
+        SizeAccountColumns();
         archive.Visible = !ShowingArchive;
         restore.Visible = delete.Visible = ShowingArchive;
         archiveNotice.Text = ShowingArchive ? GetArchiveNotice() : "双击列表中的条目查看详情。";
@@ -204,6 +212,8 @@ internal sealed class MainWindow : Form
             foreach (var entry in entries)
             {
                 var row = new ListViewItem([entry.Name, entry.KindName]) { Tag = entry };
+                if (ShowingArchive)
+                    row.SubItems.Add(entry.ArchiveReason ?? "—");
                 accounts.Items.Add(row);
                 if (entry.Id == selectedId)
                 {
@@ -270,8 +280,43 @@ internal sealed class MainWindow : Form
 
     private void ArchiveSelected()
     {
-        if (!ShowingArchive && SelectedAccount is { } account && Confirm("归档账号", $"确定将「{account.Name}」移到已归档？"))
-            UpdateAccount(() => store.Archive(account.Id, DateOnly.FromDateTime(DateTime.Today)), "已归档，可在「已归档」中查看。");
+        if (ShowingArchive || SelectedAccount is not { } account)
+            return;
+
+        using var dialog = new Form
+        {
+            Text = "归档账号", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
+            AutoScaleDimensions = new SizeF(96, 96), AutoScaleMode = AutoScaleMode.Dpi,
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ShowInTaskbar = false, MaximizeBox = false, MinimizeBox = false
+        };
+        var layout = new TableLayoutPanel
+        {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill,
+            ColumnCount = 1, MinimumSize = new Size(380, 0), Padding = new Padding(18)
+        };
+        layout.Controls.Add(new Label
+        {
+            Text = $"确定将「{account.Name}」移到已归档？", UseMnemonic = false,
+            AutoSize = true, MaximumSize = new Size(400, 0), Margin = new Padding(3, 0, 3, 12)
+        });
+        var reason = new ComboBox
+        {
+            AccessibleName = "归档原因", DropDownStyle = ComboBoxStyle.DropDownList, Width = 156
+        };
+        reason.Items.AddRange(["到期", "封禁", "401", "其他"]);
+        reason.SelectedIndex = 0;
+        layout.Controls.Add(new Label { Text = "归档原因", AutoSize = true });
+        layout.Controls.Add(reason);
+        var confirm = new Button { Text = "确认归档", AutoSize = true, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = "取消", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var actions = ButtonRow(confirm, cancel);
+        actions.Margin = new Padding(0, 10, 0, 0);
+        layout.Controls.Add(actions);
+        dialog.Controls.Add(layout);
+        dialog.AcceptButton = dialog.CancelButton = cancel;
+        if (dialog.ShowDialog(this) == DialogResult.OK)
+            UpdateAccount(() => store.Archive(account.Id, DateOnly.FromDateTime(DateTime.Today), reason.Text), "已归档，可在「已归档」中查看。");
     }
 
     private void DeleteSelectedArchive()
