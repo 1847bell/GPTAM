@@ -34,8 +34,10 @@ struct Confirm {
     action: Action,
 }
 
+const ARCHIVE_REASONS: [&str; 4] = ["到期", "封禁", "401", "其他"];
+
 enum Action {
-    Archive(i64),
+    Archive(i64, &'static str),
     DeleteAccount(i64),
     DeleteDatabase(Settings),
 }
@@ -164,7 +166,8 @@ impl App {
             egui::Layout::top_down(egui::Align::Min),
             |ui| {
                 ui.set_min_height(height);
-                TableBuilder::new(ui)
+                let mut table = TableBuilder::new(ui)
+                    .id_salt(("accounts", archived))
                     .striped(true)
                     .sense(egui::Sense::click())
                     .min_scrolled_height(0.0)
@@ -172,7 +175,11 @@ impl App {
                     .auto_shrink([false, false])
                     .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
                     .column(Column::remainder().clip(true))
-                    .column(Column::exact(112.0))
+                    .column(Column::exact(112.0));
+                if archived {
+                    table = table.column(Column::exact(100.0));
+                }
+                table
                     .header(28.0, |mut header| {
                         header.col(|ui| {
                             ui.strong("账号/备注");
@@ -180,6 +187,11 @@ impl App {
                         header.col(|ui| {
                             ui.strong("类型");
                         });
+                        if archived {
+                            header.col(|ui| {
+                                ui.strong("归档原因");
+                            });
+                        }
                     })
                     .body(|body| {
                         body.rows(31.0, self.accounts.len(), |mut row| {
@@ -191,6 +203,11 @@ impl App {
                             row.col(|ui| {
                                 ui.weak(account.kind.label());
                             });
+                            if archived {
+                                row.col(|ui| {
+                                    ui.label(account.archive_reason.as_deref().unwrap_or("—"));
+                                });
+                            }
                             let response = row.response();
                             if response.clicked() {
                                 self.selected = Some(account.id);
@@ -274,7 +291,7 @@ impl App {
                         title: "归档账号",
                         message: format!("确定将「{}」移到已归档？", account.name),
                         label: "确认归档",
-                        action: Action::Archive(account.id),
+                        action: Action::Archive(account.id, ARCHIVE_REASONS[0]),
                     }));
                 }
             });
@@ -344,15 +361,15 @@ impl App {
                     action: Action::DeleteDatabase(form),
                 })),
             },
-            Dialog::Confirm(confirm) => match confirm.show(ctx) {
+            Dialog::Confirm(mut confirm) => match confirm.show(ctx) {
                 None => Some(Dialog::Confirm(confirm)),
                 Some(false) => match confirm.action {
                     Action::DeleteDatabase(form) => Some(Dialog::Settings(form)),
                     _ => None,
                 },
                 Some(true) => match confirm.action {
-                    Action::Archive(id) => {
-                        let result = self.store.archive(id, Local::now().date_naive());
+                    Action::Archive(id, reason) => {
+                        let result = self.store.archive(id, Local::now().date_naive(), reason);
                         self.finish_change(result, "已归档，可在「已归档」中查看");
                         None
                     }
@@ -472,14 +489,22 @@ impl Settings {
 }
 
 impl Confirm {
-    fn show(&self, ctx: &Context) -> Option<bool> {
+    fn show(&mut self, ctx: &Context) -> Option<bool> {
         let modal = Modal::new(egui::Id::new("confirm")).show(ctx, |ui| {
             ui.set_width(390.0);
             ui.heading(self.title);
             ui.label(&self.message);
+            if let Action::Archive(_, reason) = &mut self.action {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("归档原因");
+                    for option in ARCHIVE_REASONS {
+                        ui.radio_value(reason, option, option);
+                    }
+                });
+            }
             ui.separator();
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let confirm = if matches!(self.action, Action::Archive(_)) {
+                let confirm = if matches!(self.action, Action::Archive(..)) {
                     RichText::new(self.label)
                 } else {
                     RichText::new(self.label).color(ui.visuals().error_fg_color)

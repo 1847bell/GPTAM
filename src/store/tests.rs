@@ -52,11 +52,14 @@ fn v0_migrates_legacy_credentials_and_preserves_ids() -> Result<()> {
     assert!(purchase.date.is_none() && purchase.cents.is_none());
     assert_eq!(note, "sample");
 
-    assert!(store.archive(42, date(2025, 6, 5))?);
-    assert!(!store.archive(42, date(2025, 6, 6))?);
+    assert!(store.archive(42, date(2025, 6, 5), "封禁")?);
+    assert!(!store.archive(42, date(2025, 6, 6), "到期")?);
+    assert_eq!(store.list(true)?[0].archive_reason.as_deref(), Some("封禁"));
     assert!(store.restore(42)?);
+    assert!(store.list(false)?[0].archive_reason.is_none());
     assert!(!store.delete_archived(42)?);
-    assert!(store.archive(42, date(2025, 6, 5))?);
+    assert!(store.archive(42, date(2025, 6, 5), "401")?);
+    assert_eq!(store.list(true)?[0].archive_reason.as_deref(), Some("401"));
     assert!(store.delete_archived(42)?);
     assert!(store.read(42)?.is_none());
     assert!(store.save(None, &details, Purchase::default(), "备注")? > 42);
@@ -86,7 +89,9 @@ fn v1_migrates_archive_and_preserves_daily_marker() -> Result<()> {
         |row| row.get(0),
     )?;
     assert_eq!(archived_day, 0);
-    assert_eq!(store.list(true)?[0].id, 9);
+    let archived = store.list(true)?;
+    assert_eq!(archived[0].id, 9);
+    assert!(archived[0].archive_reason.is_none());
     let (details, _, note) = store.read(9)?.unwrap();
     assert!(matches!(details, Details::Extraction { code, url }
         if code == "dummy" && url == "https://example.test/"));
@@ -159,7 +164,7 @@ fn archive_cleanup_is_strict_daily_and_rolls_back_on_failure() -> Result<()> {
     assert_eq!(store.list(true)?[0].id, 2);
     assert_eq!(store.list(true)?.len(), 1);
 
-    assert!(store.archive(3, date(2025, 6, 4))?);
+    assert!(store.archive(3, date(2025, 6, 4), "到期")?);
     store.initialize(today)?;
     store.initialize(date(2025, 6, 19))?;
     assert_eq!(store.list(true)?.len(), 2);
@@ -221,7 +226,7 @@ fn saved_payload_matches_legacy_json_and_finance_keeps_amount_only_rows() -> Res
         cents: None,
     };
     assert_eq!(store.save(Some(id), &details, updated, "新备注")?, id);
-    assert!(store.archive(id, day)?);
+    assert!(store.archive(id, day, "其他")?);
     assert_eq!(store.list(true)?[0].name, "新备注");
     assert_eq!(store.read(id)?.unwrap().2, "新备注");
     let rows = store.purchases(Some(day), Some(day))?;

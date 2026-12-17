@@ -40,6 +40,7 @@ pub(crate) struct Account {
     pub(crate) id: i64,
     pub(crate) kind: Kind,
     pub(crate) name: String,
+    pub(crate) archive_reason: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -106,7 +107,7 @@ impl Store {
         let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let version: i64 = tx.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         ensure!(
-            (0..=4).contains(&version),
+            (0..=5).contains(&version),
             "Unsupported account database version {version}"
         );
         if version == 0 {
@@ -123,6 +124,14 @@ impl Store {
                 "ALTER TABLE accounts ADD COLUMN note TEXT NOT NULL DEFAULT '';
                  UPDATE accounts SET note = name;
                  PRAGMA user_version = 4;",
+            )?;
+        }
+
+        if version < 5 {
+            tx.execute_batch(
+                "ALTER TABLE accounts ADD COLUMN archive_reason TEXT
+                     CHECK (archive_reason IN ('到期', '封禁', '401', '其他'));
+                 PRAGMA user_version = 5;",
             )?;
         }
 
@@ -147,14 +156,14 @@ impl Store {
     pub(crate) fn list(&self, archived: bool) -> Result<Vec<Account>> {
         let connection = self.open(OpenFlags::empty())?;
         let mut statement = connection.prepare(if archived {
-            "SELECT id, kind, CASE WHEN kind = 2 THEN note ELSE name END FROM accounts
+            "SELECT id, kind, CASE WHEN kind = 2 THEN note ELSE name END, archive_reason FROM accounts
              WHERE archived_day IS NOT NULL ORDER BY archived_day DESC, id DESC"
         } else {
-            "SELECT id, kind, CASE WHEN kind = 2 THEN note ELSE name END FROM accounts
+            "SELECT id, kind, CASE WHEN kind = 2 THEN note ELSE name END, archive_reason FROM accounts
              WHERE archived_day IS NULL ORDER BY id DESC"
         })?;
         Ok(statement
-            .query_map([], read_account)?
+            .query_map([], |row| read_account(row, row.get(3)?))?
             .collect::<rusqlite::Result<_>>()?)
     }
 
@@ -232,16 +241,18 @@ impl Store {
         }
     }
 
-    pub(crate) fn archive(&self, id: i64, date: NaiveDate) -> Result<bool> {
+    pub(crate) fn archive(&self, id: i64, date: NaiveDate, reason: &str) -> Result<bool> {
         Ok(self.open(OpenFlags::empty())?.execute(
-            "UPDATE accounts SET archived_day = ?1 WHERE id = ?2 AND archived_day IS NULL",
-            params![day_number(date)?, id],
+            "UPDATE accounts SET archived_day = ?1, archive_reason = ?2
+             WHERE id = ?3 AND archived_day IS NULL",
+            params![day_number(date)?, reason, id],
         )? != 0)
     }
 
     pub(crate) fn restore(&self, id: i64) -> Result<bool> {
         Ok(self.open(OpenFlags::empty())?.execute(
-            "UPDATE accounts SET archived_day = NULL WHERE id = ?1 AND archived_day IS NOT NULL",
+            "UPDATE accounts SET archived_day = NULL, archive_reason = NULL
+             WHERE id = ?1 AND archived_day IS NOT NULL",
             [id],
         )? != 0)
     }
@@ -296,7 +307,7 @@ impl Store {
         let mut result = Vec::new();
         while let Some(row) = rows.next()? {
             result.push(PurchaseEntry {
-                account: read_account(row)?,
+                account: read_account(row, None)?,
                 purchase: read_purchase(row, 3)?,
                 archived: row.get(5)?,
             });
@@ -408,7 +419,7 @@ fn day_number(date: NaiveDate) -> Result<i64> {
     Ok(day)
 }
 
-fn read_account(row: &Row<'_>) -> rusqlite::Result<Account> {
+fn read_account(row: &Row<'_>, archive_reason: Option<String>) -> rusqlite::Result<Account> {
     let kind = match row.get::<_, i64>(1)? {
         1 => Kind::Credentials,
         2 => Kind::Extraction,
@@ -418,6 +429,7 @@ fn read_account(row: &Row<'_>) -> rusqlite::Result<Account> {
         id: row.get(0)?,
         kind,
         name: row.get(2)?,
+        archive_reason,
     })
 }
 
