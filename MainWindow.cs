@@ -293,26 +293,37 @@ internal sealed class MainWindow : Form
         var layout = new TableLayoutPanel
         {
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill,
-            ColumnCount = 1, MinimumSize = new Size(380, 0), Padding = new Padding(18)
+            ColumnCount = 2, MinimumSize = new Size(440, 0), Padding = new Padding(24)
         };
-        layout.Controls.Add(new Label
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        var message = new Label
         {
             Text = $"确定将「{account.Name}」移到已归档？", UseMnemonic = false,
-            AutoSize = true, MaximumSize = new Size(400, 0), Margin = new Padding(3, 0, 3, 12)
-        });
+            AutoSize = true, MaximumSize = new Size(392, 0), Margin = new Padding(0, 0, 0, 18)
+        };
+        layout.Controls.Add(message, 0, 0);
+        layout.SetColumnSpan(message, 2);
+
+        layout.Controls.Add(new Label
+        {
+            Text = "归档原因", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 12, 0)
+        }, 0, 1);
         var reason = new ComboBox
         {
-            AccessibleName = "归档原因", DropDownStyle = ComboBoxStyle.DropDownList, Width = 156
+            AccessibleName = "归档原因", DropDownStyle = ComboBoxStyle.DropDownList, Width = 156,
+            Anchor = AnchorStyles.Left, Margin = Padding.Empty
         };
         reason.Items.AddRange(["到期", "封禁", "401", "其他"]);
         reason.SelectedIndex = 0;
-        layout.Controls.Add(new Label { Text = "归档原因", AutoSize = true });
-        layout.Controls.Add(reason);
-        var confirm = new Button { Text = "确认归档", AutoSize = true, DialogResult = DialogResult.OK };
-        var cancel = new Button { Text = "取消", AutoSize = true, DialogResult = DialogResult.Cancel };
+        layout.Controls.Add(reason, 1, 1);
+
+        var confirm = new Button { Text = "确认归档", AutoSize = true, DialogResult = DialogResult.OK, Margin = Padding.Empty };
+        var cancel = new Button { Text = "取消", AutoSize = true, DialogResult = DialogResult.Cancel, Margin = new Padding(0, 0, 8, 0) };
         var actions = ButtonRow(confirm, cancel);
-        actions.Margin = new Padding(0, 10, 0, 0);
-        layout.Controls.Add(actions);
+        actions.Margin = new Padding(0, 18, 0, 0);
+        layout.Controls.Add(actions, 0, 2);
+        layout.SetColumnSpan(actions, 2);
         dialog.Controls.Add(layout);
         dialog.AcceptButton = dialog.CancelButton = cancel;
         if (dialog.ShowDialog(this) == DialogResult.OK)
