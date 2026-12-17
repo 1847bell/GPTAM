@@ -27,11 +27,21 @@
 
         <Border x:Name="AccountPanel" Grid.Row="2" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}"
                 BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+            <Border.Styles>
+                <Style Selector="TextBlock.archiveReason">
+                    <Setter Property="Width" Value="100" />
+                    <Setter Property="IsVisible" Value="False" />
+                </Style>
+                <Style Selector="Border.archived TextBlock.archiveReason">
+                    <Setter Property="IsVisible" Value="True" />
+                </Style>
+            </Border.Styles>
             <Grid RowDefinitions="Auto,*">
                 <Border Padding="16,12" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                    <Grid ColumnDefinitions="*,120" ColumnSpacing="12">
+                    <Grid ColumnDefinitions="*,120,Auto" ColumnSpacing="12">
                         <TextBlock Text="账号/备注" FontWeight="SemiBold" />
                         <TextBlock Grid.Column="1" Text="类型" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="2" Classes="archiveReason" Text="归档原因" FontWeight="SemiBold" />
                     </Grid>
                 </Border>
                 <ListBox x:Name="Accounts" Grid.Row="1" Background="Transparent"
@@ -45,11 +55,13 @@
                     </ListBox.Styles>
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="local:AccountSummary">
-                            <Grid ColumnDefinitions="*,120" ColumnSpacing="12" MinHeight="24">
+                            <Grid ColumnDefinitions="*,120,Auto" ColumnSpacing="12" MinHeight="24">
                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" />
                                 <TextBlock Grid.Column="1" Text="{Binding KindName}" VerticalAlignment="Center"
                                            Foreground="{DynamicResource MutedBrush}" />
+                                <TextBlock Grid.Column="2" Classes="archiveReason" VerticalAlignment="Center"
+                                           Text="{Binding ArchiveReason, TargetNullValue=—}" />
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>

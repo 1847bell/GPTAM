@@ -11,6 +11,7 @@ public enum AccountKind { Credentials = 1, Extraction = 2 }
 public sealed record AccountSummary(long Id, AccountKind Kind, string Name)
 {
     public string KindName => Kind == AccountKind.Credentials ? "账号密码" : "反代";
+    public string? ArchiveReason { get; init; }
 }
 
 [JsonDerivedType(typeof(Credentials), "credentials")]
@@ -64,6 +65,8 @@ internal sealed class AccountStore(string databasePath)
             MigrateToVersion3(command);
         if (version < 4)
             MigrateToVersion4(command);
+        if (version < 5)
+            MigrateToVersion5(command);
 
         command.CommandText = "SELECT archive_retention_days FROM settings WHERE id = 1";
         int retentionDays = (int)(long)command.ExecuteScalar()!;
@@ -167,6 +170,16 @@ internal sealed class AccountStore(string databasePath)
         command.ExecuteNonQuery();
     }
 
+    private static void MigrateToVersion5(SqliteCommand command)
+    {
+        command.CommandText = """
+            ALTER TABLE accounts ADD COLUMN archive_reason TEXT
+                CHECK (archive_reason IN ('到期', '封禁', '401', '其他'));
+            PRAGMA user_version = 5;
+            """;
+        command.ExecuteNonQuery();
+    }
+
     public int ArchiveRetentionDays()
     {
         using var connection = Open();
@@ -190,31 +203,36 @@ internal sealed class AccountStore(string databasePath)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = archived
-            ? "SELECT id, kind, CASE WHEN kind = 2 THEN note ELSE name END FROM accounts WHERE archived_day IS NOT NULL ORDER BY archived_day DESC, id DESC"
-            : "SELECT id, kind, CASE WHEN kind = 2 THEN note ELSE name END FROM accounts WHERE archived_day IS NULL ORDER BY id DESC";
+        const string select = "SELECT id, kind, CASE WHEN kind = 2 THEN note ELSE name END, archive_reason FROM accounts ";
+        command.CommandText = select + (archived
+            ? "WHERE archived_day IS NOT NULL ORDER BY archived_day DESC, id DESC"
+            : "WHERE archived_day IS NULL ORDER BY id DESC");
         using var rows = command.ExecuteReader();
         var result = new List<AccountSummary>();
         while (rows.Read())
-            result.Add(new AccountSummary(rows.GetInt64(0), (AccountKind)rows.GetInt32(1), rows.GetString(2)));
+            result.Add(new AccountSummary(rows.GetInt64(0), (AccountKind)rows.GetInt32(1), rows.GetString(2))
+            {
+                ArchiveReason = rows.IsDBNull(3) ? null : rows.GetString(3)
+            });
         return result;
     }
 
-    public bool Archive(long id, DateOnly archivedOn)
+    public bool Archive(long id, DateOnly archivedOn, string reason)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            UPDATE accounts SET archived_day = $day
+            UPDATE accounts SET archived_day = $day, archive_reason = $reason
             WHERE id = $id AND archived_day IS NULL
             """;
         command.Parameters.AddWithValue("$id", id);
         command.Parameters.AddWithValue("$day", archivedOn.DayNumber);
+        command.Parameters.AddWithValue("$reason", reason);
         return command.ExecuteNonQuery() > 0;
     }
 
     public bool Restore(long id) => UpdateArchived(id,
-        "UPDATE accounts SET archived_day = NULL WHERE id = $id AND archived_day IS NOT NULL");
+        "UPDATE accounts SET archived_day = NULL, archive_reason = NULL WHERE id = $id AND archived_day IS NOT NULL");
 
     public bool DeleteArchived(long id) => UpdateArchived(id,
         "DELETE FROM accounts WHERE id = $id AND archived_day IS NOT NULL");

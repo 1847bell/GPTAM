@@ -6,6 +6,10 @@
         Background="{DynamicResource PageBrush}" Icon="avares://GPTAM/img/gptam.ico">
     <StackPanel Margin="24" Spacing="18">
         <TextBlock x:Name="Message" TextWrapping="Wrap" />
+        <StackPanel x:Name="ReasonPanel" IsVisible="False" Orientation="Horizontal" Spacing="12">
+            <TextBlock Text="归档原因" VerticalAlignment="Center" />
+            <ComboBox x:Name="ReasonPicker" Width="156" AutomationProperties.Name="归档原因" />
+        </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
             <arc:Button Content="取消" Variant="Secondary" IsDefault="True" IsCancel="True" Click="Cancel" />
             <arc:Button x:Name="ConfirmButton" Click="Confirm" />

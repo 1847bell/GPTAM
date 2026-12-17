@@ -58,6 +58,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        AccountPanel.Classes.Set("archived", archived);
         ArchiveButton.IsVisible = !archived;
         RestoreButton.IsVisible = DeleteArchiveButton.IsVisible = archived;
         ArchiveNotice.IsVisible = archived;
@@ -104,8 +105,8 @@ public sealed partial class MainWindow : Window
         if (ShowingArchive || Accounts.SelectedItem is not AccountSummary account)
             return;
 
-        if (await ConfirmWindow.Ask(this, "归档账号", $"确定将「{account.Name}」移到已归档？", "确认归档"))
-            UpdateAccount(() => store.Archive(account.Id, DateOnly.FromDateTime(DateTime.Today)), "已归档，可在「已归档」中查看。");
+        if (await ConfirmWindow.AskArchive(this, account.Name) is { } reason)
+            UpdateAccount(() => store.Archive(account.Id, DateOnly.FromDateTime(DateTime.Today), reason), "已归档，可在「已归档」中查看。");
     }
 
     private void RestoreSelectedAccount(object? sender, RoutedEventArgs e)
